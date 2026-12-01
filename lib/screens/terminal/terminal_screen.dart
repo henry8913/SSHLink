@@ -1,0 +1,985 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:xterm/xterm.dart' hide CursorStyle;
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/terminal_themes.dart';
+import '../../core/widgets/sheets.dart';
+import '../../core/widgets/ui.dart';
+import '../../data/app_state.dart';
+import '../../data/models/app_settings.dart';
+import '../../ssh/session_manager.dart';
+import '../../ssh/terminal_session.dart';
+import '../forwards/forwards_screen.dart';
+import '../hosts/connection_info_sheet.dart';
+import '../hosts/host_editor_screen.dart';
+import '../sftp/sftp_screen.dart';
+import 'extended_keys_sheet.dart';
+import 'quick_command_sheets.dart';
+import 'session_tools_sheet.dart';
+import 'terminal_key_bar.dart';
+
+class TerminalScreen extends StatefulWidget {
+  const TerminalScreen({super.key, required this.session});
+  final TerminalSession session;
+
+  @override
+  State<TerminalScreen> createState() => _TerminalScreenState();
+}
+
+class _TerminalScreenState extends State<TerminalScreen> {
+  late TerminalSession _session;
+  final FocusNode _focusNode = FocusNode();
+  final ScrollController _terminalScroll = ScrollController();
+  bool _keyBarVisible = true;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = widget.session;
+    _session.onMetaChord = _handleMetaChord;
+    _session.terminal.onPrivateOSC = _handlePrivateOsc;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _session.onMetaChord = null;
+    _session.terminal.onPrivateOSC = null;
+    _ticker?.cancel();
+    _terminalScroll.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _switchTo(TerminalSession session) {
+    _session.onMetaChord = null;
+    _session.terminal.onPrivateOSC = null;
+    _session.ctrlActive = false;
+    _session.altActive = false;
+    _session.shiftActive = false;
+    _session.metaActive = false;
+    setState(() => _session = session);
+    _session.onMetaChord = _handleMetaChord;
+    _session.terminal.onPrivateOSC = _handlePrivateOsc;
+    context.read<SessionManager>().activate(session.id);
+    _focusNode.requestFocus();
+  }
+
+  /// Answers the OSC colour queries that TUI apps use to detect whether the
+  /// terminal is light or dark. This is what makes `system` themes in tools
+  /// like OpenCode, Neovim or htop match the SSHLink palette.
+  void _handlePrivateOsc(String code, List<String> args) {
+    if (args.length != 1 || args.first != '?') return;
+    final palette = TerminalPalette.resolve(_session.paletteId, Theme.of(context).brightness);
+    final response = TerminalPalette.oscColorReply(code, palette.theme);
+    if (response == null) return;
+    _session.sendTerminalReply(response);
+  }
+
+  /// App-level ⌘ shortcuts, matching a Mac terminal: ⌘C copy, ⌘V paste,
+  /// ⌘A select all, ⌘K clear, ⌘W close tab, ⌘T new tab.
+  bool _handleMetaChord(String key) {
+    final terminal = _session.terminal;
+    final controller = _session.terminalController;
+    switch (key) {
+      case 'c':
+        final selection = controller.selection;
+        if (selection == null) {
+          if (mounted) showToast(context, 'Select some text first', icon: Icons.info_outline_rounded);
+          return true;
+        }
+        Clipboard.setData(ClipboardData(text: terminal.buffer.getText(selection)));
+        if (mounted) showToast(context, 'Selection copied', icon: Icons.copy_rounded);
+        return true;
+      case 'v':
+        Clipboard.getData(Clipboard.kTextPlain).then((data) {
+          final text = data?.text;
+          if (text == null || text.isEmpty) return;
+          terminal.paste(text);
+          if (mounted) showToast(context, 'Pasted', icon: Icons.paste_rounded);
+        });
+        return true;
+      case 'a':
+        controller.setSelection(
+          terminal.buffer.createAnchor(0, terminal.buffer.height - terminal.viewHeight),
+          terminal.buffer.createAnchor(terminal.viewWidth, terminal.buffer.height - 1),
+          mode: SelectionMode.line,
+        );
+        return true;
+      case 'k':
+        terminal.eraseScrollbackOnly();
+        terminal.eraseDisplay();
+        return true;
+      case 'w':
+        _closeTab(_session);
+        return true;
+      case 't':
+        _newTab();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  Future<void> _newTab() async {
+    final app = context.read<AppState>();
+    final manager = context.read<SessionManager>();
+    final value = await showOptionSheet<String>(
+      context,
+      title: 'New session',
+      subtitle: 'Open another server in a tab',
+      options: [
+        for (final host in app.hosts)
+          (
+            value: 'host:${host.id}',
+            label: host.displayName,
+            subtitle: host.connectionLine,
+            icon: HostAvatar.iconFor(host.iconKey),
+          ),
+        (value: 'demo', label: 'Demo sandbox', subtitle: 'No server required', icon: Icons.terminal_rounded),
+        (value: 'new', label: 'New host…', subtitle: 'Add and connect a server', icon: Icons.add_rounded),
+      ],
+    );
+    if (value == null || !mounted) return;
+    if (value == 'new') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HostEditorScreen()));
+      return;
+    }
+    if (value == 'demo') {
+      final session = manager.openDemo();
+      _switchTo(session);
+      return;
+    }
+    final host = app.hostById(value.substring(5));
+    if (host == null) return;
+    final session = await manager.openHost(host);
+    if (mounted) _switchTo(session);
+  }
+
+  Future<void> _closeTab(TerminalSession session) async {
+    final manager = context.read<SessionManager>();
+    final settings = context.read<AppState>().settings;
+    if (settings.confirmOnClose && session.isConnected && !session.isDemoSession) {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: 'Close ${session.host.displayName}?',
+        message: 'The SSH session will be disconnected. Your saved host stays in the vault.',
+        confirmLabel: 'Close session',
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
+    final closingActive = session.id == _session.id;
+    if (manager.sessions.length == 1) {
+      await manager.close(session.id);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final remaining = manager.sessions.where((s) => s.id != session.id).toList();
+    await manager.close(session.id);
+    if (!mounted) return;
+    if (closingActive && remaining.isNotEmpty) {
+      _switchTo(remaining.first);
+    }
+  }
+
+  Future<void> _showMenu() async {
+    final manager = context.read<SessionManager>();
+    final session = _session;
+    await showActionSheet(
+      context,
+      title: session.host.displayName,
+      subtitle: '${session.statusLabel} · ${session.host.connectionLine}',
+      actions: [
+        ActionSheetItem(
+          label: 'Quick commands',
+          subtitle: 'Snippets, history and one-tap commands',
+          icon: Icons.data_object_rounded,
+          onTap: () => showQuickCommands(context, session),
+        ),
+        ActionSheetItem(
+          label: 'Session tools',
+          subtitle: 'Snippets, history, keys and theme',
+          icon: Icons.widgets_outlined,
+          onTap: () => showSessionTools(context, session),
+        ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: 'Browse files (SFTP)',
+            icon: Icons.folder_open_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
+          ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: 'Port forwarding',
+            icon: Icons.alt_route_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForwardsScreen(session: session))),
+          ),
+        ActionSheetItem(
+          label: 'Connection info',
+          subtitle: 'SSH command, user, IP and public key',
+          icon: Icons.info_outline_rounded,
+          onTap: () => showConnectionInfo(context, session.host),
+        ),
+        ActionSheetItem(
+          label: 'Scroll to bottom',
+          icon: Icons.vertical_align_bottom_rounded,
+          onTap: _scrollBottom,
+        ),
+        ActionSheetItem(
+          label: 'Copy transcript',
+          icon: Icons.copy_rounded,
+          onTap: () async {
+            final text = session.terminal.buffer.getText();
+            await Clipboard.setData(ClipboardData(text: text));
+            if (context.mounted) showToast(context, 'Terminal transcript copied', icon: Icons.check_rounded);
+          },
+        ),
+        ActionSheetItem(
+          label: 'Paste',
+          icon: Icons.paste_rounded,
+          onTap: () async {
+            final data = await Clipboard.getData(Clipboard.kTextPlain);
+            if (data?.text != null) session.sendText(data!.text!);
+          },
+        ),
+        ActionSheetItem(
+          label: _keyBarVisible ? 'Hide key bar' : 'Show key bar',
+          icon: Icons.keyboard_rounded,
+          onTap: () {
+            setState(() => _keyBarVisible = !_keyBarVisible);
+            FocusScope.of(context).requestFocus(_focusNode);
+          },
+        ),
+        ActionSheetItem(
+          label: 'Text size',
+          icon: Icons.text_fields_rounded,
+          onTap: _showTextSize,
+        ),
+        ActionSheetItem(
+          label: 'Terminal theme',
+          icon: Icons.palette_outlined,
+          onTap: _showTheme,
+        ),
+        ActionSheetItem(
+          label: 'Edit host',
+          icon: Icons.edit_outlined,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: session.host))),
+        ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: session.canReconnect ? 'Reconnect' : 'Disconnect',
+            icon: session.canReconnect ? Icons.refresh_rounded : Icons.power_settings_new_rounded,
+            onTap: () {
+              if (session.canReconnect) {
+                manager.reconnect(session.id);
+              } else {
+                session.disconnect();
+              }
+            },
+          ),
+      ],
+      cancelLabel: 'Close',
+    );
+    if (mounted) _focusNode.requestFocus();
+  }
+
+  Future<void> _showTextSize() async {
+    var size = _session.fontSize;
+    await showAppSheet<void>(
+      context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetHeader(title: 'Text size', subtitle: '${size.round()} pt', onClose: () => Navigator.pop(sheetContext)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Text('A', style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
+                        Expanded(
+                          child: Slider(
+                            value: size,
+                            min: 9,
+                            max: 22,
+                            divisions: 13,
+                            onChanged: (value) {
+                              setSheetState(() => size = value);
+                              _session.updateAppearance(size: value);
+                            },
+                          ),
+                        ),
+                        const Text('A', style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 22)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF121316),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'demo@sshlink ~ ❯ ls -la',
+                        style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: size, color: const Color(0xFFE6E6E3)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showTheme() async {
+    final current = _session.paletteId;
+    final value = await showAppSheet<String>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SheetHeader(title: 'Terminal theme', subtitle: 'Applies to this session', onClose: () => Navigator.pop(sheetContext)),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                for (final palette in TerminalPalette.choices(Theme.of(sheetContext).brightness))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(12),
+                      radius: 16,
+                      shadow: false,
+                      border: true,
+                      color: current == palette.id ? sheetContext.colors.surfaceAlt : null,
+                      onTap: () => Navigator.pop(sheetContext, palette.id),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 40,
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(color: palette.theme.background, borderRadius: BorderRadius.circular(10)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(width: 30, height: 4, decoration: BoxDecoration(color: palette.theme.green, borderRadius: BorderRadius.circular(2))),
+                                const SizedBox(height: 4),
+                                Container(width: 20, height: 4, decoration: BoxDecoration(color: palette.theme.blue, borderRadius: BorderRadius.circular(2))),
+                                const SizedBox(height: 4),
+                                Container(width: 26, height: 4, decoration: BoxDecoration(color: palette.theme.yellow, borderRadius: BorderRadius.circular(2))),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(palette.name, style: Theme.of(sheetContext).textTheme.titleMedium)),
+                          if (current == palette.id) const Icon(Icons.check_circle_rounded, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (value != null) {
+      _session.updateAppearance(palette: value);
+    }
+  }
+
+  void _scrollBottom() {
+    if (!_terminalScroll.hasClients) return;
+    _terminalScroll.jumpTo(_terminalScroll.position.maxScrollExtent);
+    if (context.read<AppState>().settings.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  Future<void> _attachFile() async {
+    final session = _session;
+    if (session.isDemoSession) {
+      showToast(context, 'Attach is available on a real SSH session', icon: Icons.info_outline_rounded, error: true);
+      return;
+    }
+    final files = await FilePicker.pickFiles();
+    if (files.isEmpty) return;
+    final sftp = await session.openSftp();
+    final inserted = <String>[];
+    for (final file in files) {
+      try {
+        var localPath = file.path;
+        if (localPath == null) {
+          final dir = await getTemporaryDirectory();
+          final temp = File('${dir.path}/${file.name}');
+          await temp.writeAsBytes(await file.readAsBytes(), flush: true);
+          localPath = temp.path;
+        }
+        final remotePath = '/tmp/sshlink_${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+        await sftp.uploadFile(localPath, remotePath);
+        inserted.add("'$remotePath'");
+      } catch (error) {
+        if (mounted) showToast(context, 'Upload failed: $error', icon: Icons.error_outline_rounded, error: true);
+      }
+    }
+    if (inserted.isNotEmpty) {
+      session.sendText('${inserted.join(' ')} ');
+      if (mounted) showToast(context, inserted.length == 1 ? 'File uploaded · path inserted' : '${inserted.length} files uploaded', icon: Icons.attach_file_rounded);
+    }
+    _focusNode.requestFocus();
+  }
+
+  void _toggleKeyboard() {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (keyboardOpen) {
+      _focusNode.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
+    } else {
+      _focusNode.requestFocus();
+    }
+    if (context.read<AppState>().settings.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _sendKey(String key) {
+    if (key == 'ctrl' || key == 'alt' || key == 'shift' || key == 'meta') {
+      _session.toggleModifier(key);
+      _focusNode.requestFocus();
+      return;
+    }
+    if (key == 'keyboard') {
+      _toggleKeyboard();
+      return;
+    }
+    _session.sendKeyBarKey(key);
+    if (context.read<AppState>().settings.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+    _focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final manager = context.watch<SessionManager>();
+    final session = _session;
+    if (!manager.sessions.any((s) => s.id == session.id)) {
+      return const SizedBox.shrink();
+    }
+    final palette = TerminalPalette.resolve(session.paletteId, Theme.of(context).brightness);
+    final theme = palette.theme;
+    final app = context.watch<AppState>();
+    final settings = app.settings;
+    final connected = session.isConnected;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: palette.isLight ? Brightness.dark : Brightness.light,
+        statusBarBrightness: palette.isLight ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: palette.isLight ? Brightness.dark : Brightness.light,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: PopScope(
+      canPop: true,
+      child: Scaffold(
+        backgroundColor: theme.background,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                color: theme.background,
+                child: Column(
+                  children: [
+                    _TerminalHeader(
+                      session: session,
+                      onBack: () => Navigator.of(context).maybePop(),
+                      onSftp: session.isDemoSession
+                          ? null
+                          : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
+                      onTools: () => showSessionTools(context, session),
+                      onMenu: _showMenu,
+                      theme: theme,
+                    ),
+                    _TabStrip(
+                      sessions: manager.sessions,
+                      activeId: session.id,
+                      theme: theme,
+                      onSelect: _switchTo,
+                      onClose: _closeTab,
+                      onAdd: _newTab,
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ColoredBox(
+                  color: theme.background,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: TerminalView(
+                          session.terminal,
+                          controller: session.terminalController,
+                          scrollController: _terminalScroll,
+                          theme: theme,
+                          focusNode: _focusNode,
+                          autofocus: true,
+                          deleteDetection: true,
+                          cursorType: switch (settings.cursorStyle) {
+                            CursorStyle.block => TerminalCursorType.block,
+                            CursorStyle.underline => TerminalCursorType.underline,
+                            CursorStyle.bar => TerminalCursorType.verticalBar,
+                          },
+                          textStyle: TerminalStyle(
+                            fontFamily: AppTheme.monoFamily,
+                            fontSize: session.fontSize,
+                            height: settings.terminalLineHeight,
+                          ),
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                          keyboardType: TextInputType.visiblePassword,
+                          keyboardAppearance: palette.isLight ? Brightness.light : Brightness.dark,
+                          backgroundOpacity: 1,
+                        ),
+                      ),
+                      if (!connected)
+                        _StatusOverlay(
+                          session: session,
+                          theme: theme,
+                          onRetry: () {
+                            if (session.isDemoSession) {
+                              Navigator.of(context).pop();
+                            } else {
+                              manager.reconnect(session.id);
+                            }
+                          },
+                          onEdit: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: session.host))),
+                          onClose: () => _closeTab(session),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (session.isConnected && settings.showKeyBar && _keyBarVisible)
+                TerminalKeyBar(
+                  theme: theme,
+                  keys: settings.keyBarKeys,
+                  ctrlActive: session.ctrlActive,
+                  altActive: session.altActive,
+                  shiftActive: session.shiftActive,
+                  metaActive: session.metaActive,
+                  keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
+                  onKey: _sendKey,
+                  onQuickCommands: () => showQuickCommands(context, session),
+                  onExtendedKeys: () => showExtendedKeys(context, session),
+                  onAttach: _attachFile,
+                ),
+              if (session.isConnected)
+                Container(
+                  color: theme.background,
+                  padding: const EdgeInsets.fromLTRB(12, 3, 12, 5),
+                  child: Row(
+                    children: [
+                      StatusDot(color: theme.green, size: 5),
+                      const SizedBox(width: 5),
+                      Text(
+                        session.isDemoSession ? 'sandbox' : 'ssh · trust on first use',
+                        style: TextStyle(fontFamily: AppTheme.monoFamily, fontSize: 8.5, color: theme.foreground.withValues(alpha: 0.35)),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_formatBytes(session.bytesIn)} in  ·  ${_formatBytes(session.bytesOut)} out',
+                        style: TextStyle(fontFamily: AppTheme.monoFamily, fontSize: 8.5, color: theme.foreground.withValues(alpha: 0.35)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) return '${bytes}B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)}K';
+    return '${(bytes / 1024 / 1024).toStringAsFixed(1)}M';
+  }
+}
+
+class _TerminalHeader extends StatelessWidget {
+  const _TerminalHeader({
+    required this.session,
+    required this.onBack,
+    required this.onSftp,
+    required this.onTools,
+    required this.onMenu,
+    required this.theme,
+  });
+
+  final TerminalSession session;
+  final VoidCallback onBack;
+  final VoidCallback? onSftp;
+  final VoidCallback onTools;
+  final VoidCallback onMenu;
+  final TerminalTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = theme.foreground;
+    final statusColor = switch (session.status) {
+      SessionStatus.connected => theme.green,
+      SessionStatus.failed => theme.red,
+      SessionStatus.disconnected => theme.brightBlack,
+      _ => theme.yellow,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+      child: Row(
+        children: [
+          _DarkCircleButton(icon: Icons.arrow_back_ios_new_rounded, onTap: onBack, foreground: foreground, size: 36),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        session.host.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          color: foreground,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    StatusDot(color: statusColor, size: 6, glow: session.isConnected),
+                  ],
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  session.isConnected
+                      ? '${session.isDemoSession ? 'demo' : session.host.username}@${session.host.address}'
+                      : session.statusLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.monoFamily,
+                    fontSize: 9.5,
+                    color: foreground.withValues(alpha: 0.45),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _DarkCircleButton(
+            icon: Icons.widgets_outlined,
+            onTap: onTools,
+            foreground: foreground,
+            size: 36,
+            tooltip: 'Session tools',
+          ),
+          const SizedBox(width: 6),
+          if (onSftp != null) ...[
+            _DarkCircleButton(
+              icon: Icons.folder_open_rounded,
+              onTap: onSftp!,
+              foreground: foreground,
+              size: 36,
+              tooltip: 'SFTP',
+            ),
+            const SizedBox(width: 6),
+          ],
+          _DarkCircleButton(
+            icon: Icons.more_horiz_rounded,
+            onTap: onMenu,
+            foreground: foreground,
+            size: 36,
+            tooltip: 'Menu',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DarkCircleButton extends StatelessWidget {
+  const _DarkCircleButton({
+    required this.icon,
+    required this.onTap,
+    required this.foreground,
+    this.size = 36,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color foreground;
+  final double size;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: foreground.withValues(alpha: 0.075),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, size: size * 0.42, color: foreground.withValues(alpha: 0.8)),
+        ),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({
+    required this.sessions,
+    required this.activeId,
+    required this.theme,
+    required this.onSelect,
+    required this.onClose,
+    required this.onAdd,
+  });
+
+  final List<TerminalSession> sessions;
+  final String activeId;
+  final TerminalTheme theme;
+  final ValueChanged<TerminalSession> onSelect;
+  final ValueChanged<TerminalSession> onClose;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 42,
+      child: Row(
+        children: [
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              itemCount: sessions.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final session = sessions[index];
+                final active = session.id == activeId;
+                return GestureDetector(
+                  onTap: () => onSelect(session),
+                  onLongPress: () => onClose(session),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.fromLTRB(10, 0, 4, 0),
+                    decoration: BoxDecoration(
+                      color: active ? theme.foreground.withValues(alpha: 0.1) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active ? theme.foreground.withValues(alpha: 0.08) : Colors.transparent,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StatusDot(
+                          color: session.isConnected ? theme.green : theme.brightBlack,
+                          size: 5,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          session.host.displayName,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11.5,
+                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                            color: active ? theme.foreground : theme.foreground.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        InkWell(
+                          onTap: () => onClose(session),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 12,
+                              color: theme.foreground.withValues(alpha: active ? 0.55 : 0.25),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          InkWell(
+            onTap: onAdd,
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              width: 30,
+              height: 30,
+              margin: const EdgeInsets.only(right: 10),
+              child: Icon(Icons.add_rounded, size: 19, color: theme.foreground.withValues(alpha: 0.6)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusOverlay extends StatelessWidget {
+  const _StatusOverlay({
+    required this.session,
+    required this.theme,
+    required this.onRetry,
+    required this.onEdit,
+    required this.onClose,
+  });
+
+  final TerminalSession session;
+  final TerminalTheme theme;
+  final VoidCallback onRetry;
+  final VoidCallback onEdit;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = session.status == SessionStatus.failed;
+    final disconnected = session.status == SessionStatus.disconnected;
+    return Positioned.fill(
+      child: Container(
+        color: theme.background.withValues(alpha: 0.94),
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!failed && !disconnected)
+                  SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: CircularProgressIndicator(strokeWidth: 2.4, color: theme.cursor),
+                  )
+                else
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: (failed ? theme.red : theme.brightBlack).withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      failed ? Icons.wifi_off_rounded : Icons.power_settings_new_rounded,
+                      color: failed ? theme.red : theme.foreground,
+                      size: 24,
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                Text(
+                  failed ? 'Could not connect' : disconnected ? 'Session ended' : session.statusLabel,
+                  style: TextStyle(fontFamily: 'Manrope', fontSize: 18, fontWeight: FontWeight.w700, color: theme.foreground),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  failed
+                      ? session.errorMessage ?? 'Check the host address and credentials.'
+                      : disconnected
+                          ? session.errorMessage ?? 'The connection was closed.'
+                          : 'Establishing a secure channel with ${session.host.address}:${session.host.port}…',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, height: 1.5, color: theme.foreground.withValues(alpha: 0.55)),
+                ),
+                const SizedBox(height: 20),
+                if (!failed && !disconnected)
+                  Text(
+                    'Host key verification may ask for your approval.',
+                    style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, color: theme.foreground.withValues(alpha: 0.3)),
+                  ),
+                if (failed || disconnected) ...[
+                  SizedBox(
+                    width: 230,
+                    child: FilledButton(
+                      onPressed: onRetry,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.cursor,
+                        foregroundColor: theme.background,
+                        minimumSize: const Size(0, 46),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        failed ? 'Try again' : 'Reconnect',
+                        style: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  if (!session.isDemoSession) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: onEdit,
+                      child: Text(
+                        'Edit host',
+                        style: TextStyle(fontFamily: 'Manrope', color: theme.foreground.withValues(alpha: 0.55), fontWeight: FontWeight.w600, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                  TextButton(
+                    onPressed: onClose,
+                    child: Text(
+                      'Close tab',
+                      style: TextStyle(fontFamily: 'Manrope', color: theme.foreground.withValues(alpha: 0.35), fontWeight: FontWeight.w600, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

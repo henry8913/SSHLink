@@ -1,0 +1,217 @@
+import 'json_utils.dart';
+
+enum AppThemeMode {
+  system,
+  light,
+  dark;
+
+  static AppThemeMode parse(String? value) {
+    return AppThemeMode.values.firstWhere((e) => e.name == value, orElse: () => AppThemeMode.system);
+  }
+
+  String get label => switch (this) {
+        AppThemeMode.system => 'System',
+        AppThemeMode.light => 'Light',
+        AppThemeMode.dark => 'Dark',
+      };
+}
+
+enum CursorStyle {
+  block,
+  underline,
+  bar;
+
+  static CursorStyle parse(String? value) {
+    return CursorStyle.values.firstWhere((e) => e.name == value, orElse: () => CursorStyle.block);
+  }
+
+  String get label => switch (this) {
+        CursorStyle.block => 'Block',
+        CursorStyle.underline => 'Underline',
+        CursorStyle.bar => 'Bar',
+      };
+}
+
+const defaultKeyBarKeys = <String>[
+  'esc',
+  'tab',
+  'ctrl',
+  'alt',
+  'shift',
+  'meta',
+  'ctrl-c',
+  'enter',
+  'up',
+  'left',
+  'down',
+  'right',
+  'home',
+  'end',
+  'pgup',
+  'pgdn',
+  'slash',
+  'dash',
+  'pipe',
+  'tilde',
+];
+
+class AppSettings {
+  const AppSettings({
+    this.themeMode = AppThemeMode.system,
+    this.accentName = 'Ink',
+    this.terminalPaletteId = 'graphite',
+    this.terminalFontSize = 13,
+    this.terminalLineHeight = 1.18,
+    this.cursorStyle = CursorStyle.block,
+    this.hapticsEnabled = true,
+    this.showKeyBar = true,
+    this.keyBarKeys = defaultKeyBarKeys,
+    this.confirmOnClose = true,
+    this.autoReconnect = false,
+    this.keepScreenOn = true,
+    this.historyEnabled = true,
+    this.historyLimit = 500,
+    this.detectPublicIp = true,
+    this.onboardingComplete = false,
+    this.defaultUsername = '',
+    this.defaultPort = 22,
+    this.lastVersion = '',
+    this.hasSeenWelcome = false,
+  });
+
+  final AppThemeMode themeMode;
+  final String accentName;
+  final String terminalPaletteId;
+  final double terminalFontSize;
+  final double terminalLineHeight;
+  final CursorStyle cursorStyle;
+  final bool hapticsEnabled;
+  final bool showKeyBar;
+  final List<String> keyBarKeys;
+  final bool confirmOnClose;
+  final bool autoReconnect;
+  final bool keepScreenOn;
+  final bool historyEnabled;
+  final int historyLimit;
+  final bool detectPublicIp;
+  final bool onboardingComplete;
+  final String defaultUsername;
+  final int defaultPort;
+  final String lastVersion;
+  final bool hasSeenWelcome;
+
+  AppSettings copyWith({
+    AppThemeMode? themeMode,
+    String? accentName,
+    String? terminalPaletteId,
+    double? terminalFontSize,
+    double? terminalLineHeight,
+    CursorStyle? cursorStyle,
+    bool? hapticsEnabled,
+    bool? showKeyBar,
+    List<String>? keyBarKeys,
+    bool? confirmOnClose,
+    bool? autoReconnect,
+    bool? keepScreenOn,
+    bool? historyEnabled,
+    int? historyLimit,
+    bool? detectPublicIp,
+    bool? onboardingComplete,
+    String? defaultUsername,
+    int? defaultPort,
+    String? lastVersion,
+    bool? hasSeenWelcome,
+  }) {
+    return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
+      accentName: accentName ?? this.accentName,
+      terminalPaletteId: terminalPaletteId ?? this.terminalPaletteId,
+      terminalFontSize: terminalFontSize ?? this.terminalFontSize,
+      terminalLineHeight: terminalLineHeight ?? this.terminalLineHeight,
+      cursorStyle: cursorStyle ?? this.cursorStyle,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      showKeyBar: showKeyBar ?? this.showKeyBar,
+      keyBarKeys: keyBarKeys ?? this.keyBarKeys,
+      confirmOnClose: confirmOnClose ?? this.confirmOnClose,
+      autoReconnect: autoReconnect ?? this.autoReconnect,
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      historyEnabled: historyEnabled ?? this.historyEnabled,
+      historyLimit: historyLimit ?? this.historyLimit,
+      detectPublicIp: detectPublicIp ?? this.detectPublicIp,
+      onboardingComplete: onboardingComplete ?? this.onboardingComplete,
+      defaultUsername: defaultUsername ?? this.defaultUsername,
+      defaultPort: defaultPort ?? this.defaultPort,
+      lastVersion: lastVersion ?? this.lastVersion,
+      hasSeenWelcome: hasSeenWelcome ?? this.hasSeenWelcome,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'themeMode': themeMode.name,
+        'accentName': accentName,
+        'terminalPaletteId': terminalPaletteId,
+        'terminalFontSize': terminalFontSize,
+        'terminalLineHeight': terminalLineHeight,
+        'cursorStyle': cursorStyle.name,
+        'hapticsEnabled': hapticsEnabled,
+        'showKeyBar': showKeyBar,
+        'keyBarKeys': keyBarKeys,
+        'confirmOnClose': confirmOnClose,
+        'autoReconnect': autoReconnect,
+        'keepScreenOn': keepScreenOn,
+        'historyEnabled': historyEnabled,
+        'historyLimit': historyLimit,
+        'detectPublicIp': detectPublicIp,
+        'onboardingComplete': onboardingComplete,
+        'defaultUsername': defaultUsername,
+        'defaultPort': defaultPort,
+        'lastVersion': lastVersion,
+        'hasSeenWelcome': hasSeenWelcome,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    var keys = asStringList(json['keyBarKeys']).toList();
+    if (keys.isEmpty) {
+      keys = List<String>.from(defaultKeyBarKeys);
+    } else {
+      void ensureAfter(String key, String after) {
+        if (keys.contains(key)) return;
+        final index = keys.indexOf(after);
+        keys.insert(index >= 0 ? index + 1 : keys.length, key);
+      }
+
+      ensureAfter('shift', 'alt');
+      ensureAfter('meta', 'shift');
+      void insertAfter(String key, String after) {
+        keys.remove(key);
+        final index = keys.indexOf(after);
+        keys.insert(index >= 0 ? index + 1 : keys.length, key);
+      }
+
+      insertAfter('ctrl-c', 'meta');
+      insertAfter('enter', 'ctrl-c');
+    }
+    return AppSettings(
+      themeMode: AppThemeMode.parse(json['themeMode'] as String?),
+      accentName: asString(json['accentName'], 'Ink'),
+      terminalPaletteId: asString(json['terminalPaletteId'], 'graphite'),
+      terminalFontSize: asDouble(json['terminalFontSize'], 13),
+      terminalLineHeight: asDouble(json['terminalLineHeight'], 1.18),
+      cursorStyle: CursorStyle.parse(json['cursorStyle'] as String?),
+      hapticsEnabled: asBool(json['hapticsEnabled'], true),
+      showKeyBar: asBool(json['showKeyBar'], true),
+      keyBarKeys: keys,
+      confirmOnClose: asBool(json['confirmOnClose'], true),
+      autoReconnect: asBool(json['autoReconnect']),
+      keepScreenOn: asBool(json['keepScreenOn'], true),
+      historyEnabled: asBool(json['historyEnabled'], true),
+      historyLimit: asInt(json['historyLimit'], 500),
+      detectPublicIp: asBool(json['detectPublicIp'], true),
+      onboardingComplete: asBool(json['onboardingComplete']),
+      defaultUsername: asString(json['defaultUsername']),
+      defaultPort: asInt(json['defaultPort'], 22),
+      lastVersion: asString(json['lastVersion']),
+      hasSeenWelcome: asBool(json['hasSeenWelcome']),
+    );
+  }
+}
