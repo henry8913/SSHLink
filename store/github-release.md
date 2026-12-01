@@ -51,7 +51,4 @@ Changelog completo: [CHANGELOG.md](CHANGELOG.md) · Privacy:
 
 ## Checksums
 
-```
-b53a1c292dba4de7707840fe9d6ff2b2591f399abae77603d948f3e515442b5e  SSHLink-1.0.0.apk
-b1484e86cc766457d1ac14593cc18f9728c5522dc4be67c377b357ca0c97c47c  SSHLink-1.0.0.aab
-```
+I checksum SHA-256 degli artefatti sono allegati alla release come `SHA256SUMS.txt`.
