@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to SSHLink are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [1.0.0] — 2026-12-01
+
+First public release.
+
+### Added
+
+- Native SSH sessions with password, private-key and keyboard-interactive auth
+- xterm-256color terminal with scrollback, selection, copy/paste and tabs
+- Apple-style mobile key bar with sticky `⌃` `⌥` `⇧` `⌘`, `⌃C`, `↵` and a `Fn` panel
+- Mac-like app shortcuts: `⌘C`, `⌘V`, `⌘A`, `⌘K`, `⌘W`, `⌘T`
+- 15 terminal palettes plus **System**, with OSC 10/11/12 colour replies for TUIs
+- SFTP browser with text/image preview, upload, download, rename, mkdir and delete
+- Local, remote and SOCKS5 port forwarding with live counters
+- Ed25519 key generation, OpenSSH/RSA/EC import, public-key copy and private-key export
+- Known hosts with trust-on-first-use and changed-key blocking warnings
+- Remote device detection (`whoami`, `hostname`, `hostname -I`, optional `ifconfig.me`)
+- Snippets with variables, searchable command history and quick commands
+- Encrypted local vault (AES-256-GCM) with keychain or `0600` fallback
+- JSON backup and restore, with or without secrets
+- Demo sandbox that works without a server
+- Responsive phone tab bar and desktop sidebar
+- Italian and English README, privacy policy and store metadata
+
+### Platforms
+
+- iOS 15+
+- Android 7.0+ (API 24), target API 36
+- macOS 12+
+- Windows and Linux targets generated

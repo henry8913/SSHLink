@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: mailto:henry8913@hotmail.it
+    about: Please report vulnerabilities privately, not in a public issue.
+  - name: Contributing guide
+    url: https://github.com/henry8913/SSHLink/blob/main/CONTRIBUTING.md
+    about: Read the development setup, code style and DCO rules before opening a PR.
+  - name: Discussions
+    url: https://github.com/henry8913/SSHLink/discussions
+    about: Questions, ideas and show-and-tell.
