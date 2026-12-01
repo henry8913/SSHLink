@@ -112,7 +112,7 @@ class _SessionToolsState extends State<_SessionTools> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: snippets.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final Snippet snippet = snippets[index];
         return AppCard(
@@ -192,7 +192,7 @@ class _SessionToolsState extends State<_SessionTools> {
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             itemCount: entries.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            separatorBuilder: (_, _) => const SizedBox(height: 6),
             itemBuilder: (context, index) {
               final entry = entries[index];
               final own = entry.hostId == session.host.id;
@@ -341,7 +341,7 @@ class _SessionToolsState extends State<_SessionTools> {
   }
 
   static String _bytes(int bytes) {
-    if (bytes < 1024) return '${bytes} B';
+    if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
     return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
   }

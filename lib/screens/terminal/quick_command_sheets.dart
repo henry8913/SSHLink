@@ -221,7 +221,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       itemCount: snippets.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final snippet = snippets[index];
                         return AppCard(
@@ -325,7 +325,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                           child: ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                             itemCount: history.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 6),
+                            separatorBuilder: (_, _) => const SizedBox(height: 6),
                             itemBuilder: (context, index) {
                               final entry = history[index];
                               return AppCard(

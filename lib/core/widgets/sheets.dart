@@ -74,7 +74,7 @@ class SheetHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
               if (onClose != null)
                 IconButton(
                   onPressed: onClose,
