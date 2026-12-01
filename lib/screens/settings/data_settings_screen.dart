@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -57,7 +56,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         await file.writeAsString(json);
         if (mounted) {
           await Clipboard.setData(ClipboardData(text: file.path));
-          showToast(context, 'Backup saved to app data', icon: Icons.download_done_rounded);
+          if (mounted) showToast(context, 'Backup saved to app data', icon: Icons.download_done_rounded);
         }
       } else if (mounted) {
         showToast(context, 'Backup exported', icon: Icons.check_rounded);

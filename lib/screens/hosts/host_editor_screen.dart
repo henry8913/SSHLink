@@ -197,10 +197,12 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
         (value: '__new__', label: 'New group…', subtitle: 'Create a group', icon: Icons.add_rounded),
       ],
     );
+    if (!mounted) return;
     if (value == '__new__') {
       final name = await showInputDialog(context, title: 'New group', hint: 'Production, Homelab…', confirmLabel: 'Create');
       if (name == null || name.trim().isEmpty) return;
       final group = await app.addGroup(HostGroup(id: '', name: name.trim(), colorIndex: app.groups.length % hostColorCount));
+      if (!mounted) return;
       setState(() => _groupId = group.id);
       return;
     }
@@ -234,6 +236,7 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
       ],
     );
     if (value == '__manage__') {
+      if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeychainScreen()));
       return;
     }

@@ -201,7 +201,7 @@ class _HostsScreenState extends State<HostsScreen> {
 
   Future<void> _createGroup() async {
     final name = await showInputDialog(context, title: 'New group', hint: 'Production, Homelab…', confirmLabel: 'Create');
-    if (name == null || name.trim().isEmpty) return;
+    if (name == null || name.trim().isEmpty || !mounted) return;
     await context.read<AppState>().addGroup(HostGroup(
           id: '',
           name: name.trim(),
@@ -411,7 +411,7 @@ class _HostsScreenState extends State<HostsScreen> {
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: activeSessions.length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                                separatorBuilder: (_, _) => const SizedBox(width: 10),
                                 itemBuilder: (context, index) {
                                   final session = activeSessions[index];
                                   return _ActiveSessionCard(

@@ -67,6 +67,7 @@ class _KeyEditorScreenState extends State<KeyEditorScreen> {
     setState(() => _busy = true);
     try {
       final generated = await KeyTools.generateEd25519(comment: _comment.text.trim().isEmpty ? 'sshlink' : _comment.text.trim());
+      if (!mounted) return;
       final key = SshKey(
         id: '',
         name: name,

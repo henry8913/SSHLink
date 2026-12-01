@@ -91,7 +91,7 @@ class TerminalKeyBar extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   itemCount: keys.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 5),
+                  separatorBuilder: (_, _) => const SizedBox(width: 5),
                   itemBuilder: (context, index) {
                     final key = keys[index];
                     final active = (key == 'ctrl' && ctrlActive) ||

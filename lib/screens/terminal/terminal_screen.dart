@@ -246,7 +246,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
           onTap: () async {
             final text = session.terminal.buffer.getText();
             await Clipboard.setData(ClipboardData(text: text));
-            if (context.mounted) showToast(context, 'Terminal transcript copied', icon: Icons.check_rounded);
+            if (!mounted) return;
+            showToast(context, 'Terminal transcript copied', icon: Icons.check_rounded);
           },
         ),
         ActionSheetItem(
@@ -800,7 +801,7 @@ class _TabStrip extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               itemCount: sessions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (context, index) {
                 final session = sessions[index];
                 final active = session.id == activeId;
