@@ -1,0 +1,929 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+import 'package:xterm/xterm.dart';
+
+import '../data/app_state.dart';
+import '../data/models/app_settings.dart';
+import '../data/models/host.dart';
+import '../data/store.dart';
+import 'forward_manager.dart';
+import 'device_info_service.dart';
+import 'sftp_service.dart';
+import 'session_prompts.dart';
+
+enum SessionStatus {
+  idle,
+  connecting,
+  verifyingHost,
+  authenticating,
+  connected,
+  disconnected,
+  failed,
+}
+
+class TerminalSession extends ChangeNotifier {
+  TerminalSession({
+    required this.host,
+    required this.state,
+    required this.settings,
+    this.isDemo = false,
+    this.onChanged,
+  }) {
+    terminal = Terminal(maxLines: 8000);
+    terminal.onOutput = _handleOutput;
+    terminal.onResize = _handleResize;
+    paletteId = host.terminalPaletteId ?? settings.terminalPaletteId;
+    fontSize = (host.fontSize ?? settings.terminalFontSize).toDouble();
+    if (isDemo) {
+      status = SessionStatus.connected;
+      connectedAt = DateTime.now();
+      _startDemo();
+    }
+  }
+
+  final Host host;
+  final AppState state;
+  final AppSettings settings;
+  final bool isDemo;
+  final VoidCallback? onChanged;
+
+  final String id = const Uuid().v4();
+
+  late final Terminal terminal;
+  final TerminalController terminalController = TerminalController();
+
+  String paletteId = 'graphite';
+  double fontSize = 13;
+
+  SessionStatus status = SessionStatus.idle;
+  String? errorMessage;
+  DateTime? connectedAt;
+  DateTime? disconnectedAt;
+  int bytesIn = 0;
+  int bytesOut = 0;
+  int reconnectAttempts = 0;
+
+  SSHClient? _client;
+  SSHSession? _shell;
+  SftpService? _sftp;
+  ForwardManager? _forwards;
+  StreamSubscription<Uint8List>? _stdoutSub;
+  StreamSubscription<Uint8List>? _stderrSub;
+  bool _closingIntentionally = false;
+  String? _cachedPassword;
+  final StringBuffer _inputTracker = StringBuffer();
+  bool ctrlActive = false;
+  bool altActive = false;
+  bool shiftActive = false;
+  bool metaActive = false;
+
+  /// Handles ⌘-chords that belong to the app (copy, paste, select all, clear,
+  /// close tab, new tab) instead of sending them to the remote shell. Return
+  /// true when the chord was consumed.
+  bool Function(String key)? onMetaChord;
+
+  bool get isDemoSession => isDemo;
+  bool get isConnected => status == SessionStatus.connected;
+  bool get isBusy => status == SessionStatus.connecting || status == SessionStatus.authenticating || status == SessionStatus.verifyingHost;
+  bool get canReconnect => !isDemo && (status == SessionStatus.disconnected || status == SessionStatus.failed);
+  SSHClient? get client => _client;
+
+  String get statusLabel => switch (status) {
+        SessionStatus.idle => 'Ready',
+        SessionStatus.connecting => 'Connecting',
+        SessionStatus.verifyingHost => 'Verifying host',
+        SessionStatus.authenticating => 'Authenticating',
+        SessionStatus.connected => isDemo ? 'Demo session' : 'Connected',
+        SessionStatus.disconnected => 'Disconnected',
+        SessionStatus.failed => 'Connection failed',
+      };
+
+  String get durationLabel {
+    final start = connectedAt;
+    if (start == null) return '';
+    final diff = (disconnectedAt ?? DateTime.now()).difference(start);
+    if (diff.inHours > 0) return '${diff.inHours}h ${diff.inMinutes % 60}m';
+    if (diff.inMinutes > 0) return '${diff.inMinutes}m ${diff.inSeconds % 60}s';
+    return '${diff.inSeconds}s';
+  }
+
+  Future<void> connect({bool promptForPassword = false}) async {
+    if (isDemo) return;
+    if (isBusy || isConnected) return;
+    _closingIntentionally = false;
+    status = SessionStatus.connecting;
+    errorMessage = null;
+    disconnectedAt = null;
+    _notify();
+    if (promptForPassword) _cachedPassword = null;
+
+    try {
+      final socket = await SSHSocket.connect(
+        host.address,
+        host.port,
+        timeout: const Duration(seconds: 15),
+      );
+      if (status == SessionStatus.disconnected) {
+        // The user cancelled while the socket was being established.
+        socket.close();
+        return;
+      }
+
+      if (host.authType == HostAuthType.key) {
+        status = SessionStatus.authenticating;
+        _notify();
+      }
+
+      final identities = await _loadIdentities();
+
+      final client = SSHClient(
+        socket,
+        username: host.username.isEmpty ? 'root' : host.username,
+        identities: identities,
+        onVerifyHostKey: _verifyHostKey,
+        onPasswordRequest: _requestPassword,
+        onUserInfoRequest: _requestUserInfo,
+        onUserauthBanner: (banner) {
+          terminal.write('\r\n\x1b[38;5;244m$banner\x1b[0m\r\n');
+        },
+        keepAliveInterval: Duration(seconds: host.keepAliveSeconds <= 0 ? 10 : host.keepAliveSeconds),
+        handshakeTimeout: const Duration(seconds: 20),
+        authTimeout: const Duration(seconds: 60),
+      );
+      _client = client;
+
+      await client.authenticated.timeout(const Duration(seconds: 60));
+      status = SessionStatus.authenticating;
+      _notify();
+
+      final shell = await client.shell(
+        pty: SSHPtyConfig(
+          type: 'xterm-256color',
+          width: terminal.viewWidth <= 0 ? 80 : terminal.viewWidth,
+          height: terminal.viewHeight <= 0 ? 24 : terminal.viewHeight,
+        ),
+      );
+      _shell = shell;
+      _stdoutSub = shell.stdout.listen(_handleRemoteData);
+      _stderrSub = shell.stderr.listen(_handleRemoteData);
+      unawaited(shell.done.then((_) => _handleRemoteClosed('The remote shell exited.')));
+      unawaited(client.done.then((_) => _handleRemoteClosed('Connection closed by the server.')));
+
+      status = SessionStatus.connected;
+      connectedAt = DateTime.now();
+      reconnectAttempts = 0;
+      _notify();
+      await state.markConnected(host.id);
+
+      _writeEnvironmentAndStartup();
+      _startAutoForwards();
+      unawaited(_detectDeviceInfo(client));
+    } catch (error) {
+      _teardown();
+      status = SessionStatus.failed;
+      errorMessage = _friendlyError(error);
+      _notify();
+      if (settings.autoReconnect && reconnectAttempts < 2 && !_closingIntentionally) {
+        reconnectAttempts++;
+        Future<void>.delayed(const Duration(seconds: 2), () {
+          if (status == SessionStatus.failed || status == SessionStatus.disconnected) {
+            connect();
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _detectDeviceInfo(SSHClient client) async {
+    // Give the shell a moment to settle, then discover the remote identity.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!isConnected) return;
+    try {
+      final info = await DeviceInfoService.detect(
+        client,
+        includePublicIp: settings.detectPublicIp,
+      );
+      if (info.isEmpty) return;
+      await state.patchHost(host.id, (current) => current.copyWith(
+            detectedUsername: info.username,
+            detectedHostname: info.hostname,
+            detectedLocalIp: info.localIp,
+            detectedPublicIp: info.publicIp,
+            detectedAt: DateTime.now(),
+          ));
+    } catch (_) {
+      // Discovery is optional and must never break a session.
+    }
+  }
+
+  void _startAutoForwards() {
+    final rules = state.forwardsForHost(host.id).where((rule) => rule.autoStart).toList();
+    if (rules.isEmpty) return;
+    final manager = requireForwardManager();
+    for (final rule in rules) {
+      Future<void>.delayed(const Duration(milliseconds: 800), () async {
+        if (!isConnected) return;
+        try {
+          await manager.start(rule);
+        } catch (_) {
+          // Individual tunnel failures are visible in Port forwarding.
+        }
+      });
+    }
+  }
+
+  void _writeEnvironmentAndStartup() {
+    final env = host.environment;
+    final commands = <String>[];
+    for (final entry in env.entries) {
+      final key = entry.key.trim();
+      if (key.isEmpty) continue;
+      final escaped = entry.value.replaceAll("'", "'\\''");
+      commands.add("export $key='$escaped'");
+    }
+    final startup = host.startupCommand.trim();
+    if (startup.isNotEmpty) {
+      commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
+    }
+    if (commands.isEmpty) return;
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (!isConnected) return;
+      for (final command in commands) {
+        _writeRaw('$command\n');
+      }
+    });
+  }
+
+  Future<List<SSHKeyPair>?> _loadIdentities() async {
+    if (host.authType != HostAuthType.key) return null;
+    final key = state.keyById(host.keyId);
+    if (key == null) {
+      throw StateError('No SSH key selected for this host. Edit the host and choose a key.');
+    }
+    final pem = state.keyPrivate(key.id);
+    if (pem == null || pem.isEmpty) {
+      throw StateError('The private key "${key.name}" is missing from the keychain.');
+    }
+    var passphrase = state.keyPassphrase(key.id);
+    List<SSHKeyPair> pairs;
+    try {
+      pairs = SSHKeyPair.fromPem(pem, passphrase);
+    } catch (_) {
+      passphrase = await SessionPrompts.requestKeyPassphrase(key);
+      if (passphrase == null || passphrase.isEmpty) {
+        throw StateError('The key "${key.name}" could not be unlocked.');
+      }
+      try {
+        pairs = SSHKeyPair.fromPem(pem, passphrase);
+      } catch (_) {
+        throw StateError('Incorrect passphrase for "${key.name}".');
+      }
+      await state.vault.put(SecretKeys.keyPassphrase(key.id), passphrase);
+    }
+    if (pairs.isEmpty) throw StateError('The key "${key.name}" contains no usable identity.');
+    return pairs;
+  }
+
+  FutureOr<bool> _verifyHostKey(String type, Uint8List fingerprint) async {
+    final fp = utf8.decode(fingerprint, allowMalformed: true);
+    final known = state.knownHostFor(host.address, host.port);
+    if (known != null) {
+      if (known.fingerprint == fp && (known.keyType == type || known.keyType.isEmpty)) {
+        return true;
+      }
+      status = SessionStatus.verifyingHost;
+      _notify();
+      final decision = await SessionPrompts.verifyHostKey(HostKeyPromptData(
+        host: host.address,
+        port: host.port,
+        keyType: type,
+        fingerprint: fp,
+        previousFingerprint: known.fingerprint,
+        changed: true,
+      ));
+      status = SessionStatus.authenticating;
+      _notify();
+      if (decision.accept && decision.remember) {
+        await state.trustHost(host: host.address, port: host.port, keyType: type, fingerprint: fp);
+      }
+      return decision.accept;
+    }
+
+    status = SessionStatus.verifyingHost;
+    _notify();
+    final decision = await SessionPrompts.verifyHostKey(HostKeyPromptData(
+      host: host.address,
+      port: host.port,
+      keyType: type,
+      fingerprint: fp,
+    ));
+    status = SessionStatus.authenticating;
+    _notify();
+    if (decision.accept && decision.remember) {
+      await state.trustHost(host: host.address, port: host.port, keyType: type, fingerprint: fp);
+    }
+    return decision.accept;
+  }
+
+  FutureOr<String?> _requestPassword() async {
+    final cached = _cachedPassword;
+    if (cached != null) return cached;
+    final saved = host.savePassword ? state.hostPassword(host.id) : null;
+    if (saved != null && saved.isNotEmpty) {
+      _cachedPassword = saved;
+      return saved;
+    }
+    final entered = await SessionPrompts.requestPassword(PasswordPromptData(
+      host: host.address,
+      username: host.username.isEmpty ? 'root' : host.username,
+      purpose: PasswordPurpose.password,
+    ));
+    if (entered == null) return null;
+    _cachedPassword = entered;
+    if (host.savePassword) {
+      await state.setHostPassword(host.id, entered);
+      await state.patchHost(host.id, (h) => h.copyWith(savePassword: true));
+    }
+    return entered;
+  }
+
+  FutureOr<List<String>?> _requestUserInfo(SSHUserInfoRequest request) async {
+    final answers = <String>[];
+    final saved = state.hostPassword(host.id);
+    for (final prompt in request.prompts) {
+      final text = prompt.promptText.toLowerCase();
+      if (!prompt.echo && text.contains('password') && saved != null && saved.isNotEmpty) {
+        answers.add(saved);
+        continue;
+      }
+      final entered = await SessionPrompts.requestPassword(PasswordPromptData(
+        host: host.address,
+        username: host.username.isEmpty ? 'root' : host.username,
+        purpose: PasswordPurpose.keyboardInteractive,
+      ));
+      if (entered == null) return null;
+      answers.add(entered);
+    }
+    return answers;
+  }
+
+  void _handleResize(int width, int height, int pixelWidth, int pixelHeight) {
+    _shell?.resizeTerminal(width, height, pixelWidth, pixelHeight);
+  }
+
+  void _handleRemoteData(Uint8List data) {
+    bytesIn += data.length;
+    terminal.write(utf8.decode(data, allowMalformed: true));
+  }
+
+  void _handleRemoteClosed(String reason) {
+    if (_closingIntentionally || isDemo) return;
+    if (status == SessionStatus.disconnected || status == SessionStatus.failed) return;
+    status = SessionStatus.disconnected;
+    disconnectedAt = DateTime.now();
+    errorMessage = reason;
+    terminal.write('\r\n\x1b[38;5;244m[SSHLink] $reason\x1b[0m\r\n');
+    _notify();
+  }
+
+  void _handleOutput(String data) {
+    var payload = data;
+    // iOS software keyboards often send LF for Return. A terminal expects CR.
+    if (payload == '\n' || payload == '\r\n' || payload == '\r') {
+      if (shiftActive) {
+        payload = '\n';
+        shiftActive = false;
+        _notify();
+      } else if (payload != '\r') {
+        payload = '\r';
+      }
+    }
+    if (metaActive && payload.length == 1 && !ctrlActive && !altActive) {
+      final consumed = onMetaChord?.call(payload.toLowerCase()) ?? false;
+      if (consumed) {
+        metaActive = false;
+        _notify();
+        return;
+      }
+    }
+    if ((ctrlActive || altActive || shiftActive || metaActive) && payload.isNotEmpty) {
+      var first = data.substring(0, 1);
+      final rest = data.substring(1);
+      if (shiftActive) {
+        first = _applyShift(first);
+        shiftActive = false;
+      }
+      if (ctrlActive) {
+        final code = first.toUpperCase().codeUnitAt(0);
+        first = (code >= 64 && code <= 95) ? String.fromCharCode(code - 64) : first;
+        ctrlActive = false;
+      }
+      if (altActive) {
+        first = '\x1b$first';
+        altActive = false;
+      }
+      if (metaActive) {
+        first = '\x1b$first';
+        metaActive = false;
+      }
+      payload = first + rest;
+      _notify();
+    }
+    if (isDemo) {
+      _demoInput(payload);
+      return;
+    }
+    _writeRaw(payload);
+    _trackInput(payload);
+  }
+
+  void _writeRaw(String data) {
+    final bytes = utf8.encode(data);
+    bytesOut += bytes.length;
+    _shell?.write(Uint8List.fromList(bytes));
+  }
+
+  void _trackInput(String data) {
+    if (!settings.historyEnabled) return;
+    for (final rune in data.runes) {
+      if (rune == 13) {
+        final command = _inputTracker.toString().trim();
+        if (command.isNotEmpty && command.length < 400) {
+          unawaited(state.addHistory(command, hostId: host.id, hostLabel: host.displayName, source: 'terminal'));
+        }
+        _inputTracker.clear();
+      } else if (rune == 127 || rune == 8) {
+        if (_inputTracker.isNotEmpty) {
+          final text = _inputTracker.toString();
+          _inputTracker.clear();
+          _inputTracker.write(text.substring(0, text.length - 1));
+        }
+      } else if (rune == 3) {
+        _inputTracker.clear();
+      } else if (rune == 27) {
+        // Ignore escape sequences (arrows, function keys).
+        _inputTracker.clear();
+      } else if (rune >= 32 && rune != 127) {
+        if (_inputTracker.length < 500) _inputTracker.writeCharCode(rune);
+      }
+    }
+  }
+
+  void sendCommand(String command, {bool recordHistory = true, bool execute = true}) {
+    final text = execute ? '$command\n' : command;
+    if (isDemo) {
+      _demoExecute(command);
+      return;
+    }
+    _writeRaw(text);
+    if (recordHistory) {
+      unawaited(state.addHistory(command, hostId: host.id, hostLabel: host.displayName, source: 'snippet'));
+    }
+  }
+
+  void sendText(String text) {
+    if (isDemo) {
+      _demoInput(text);
+      return;
+    }
+    _writeRaw(text);
+  }
+
+  void sendKeyBarKey(String key) {
+    const sequences = <String, String>{
+      'esc': '\x1b',
+      'tab': '\t',
+      'up': '\x1b[A',
+      'down': '\x1b[B',
+      'right': '\x1b[C',
+      'left': '\x1b[D',
+      'home': '\x1b[H',
+      'end': '\x1b[F',
+      'pgup': '\x1b[5~',
+      'pgdn': '\x1b[6~',
+      'delete': '\x1b[3~',
+      'insert': '\x1b[2~',
+      'enter': '\r',
+      'enter-newline': '\n',
+      'slash': '/',
+      'dash': '-',
+      'pipe': '|',
+      'tilde': '~',
+      'colon': ':',
+      'ctrl-c': '\x03',
+      'ctrl-d': '\x04',
+      'ctrl-z': '\x1a',
+      'ctrl-l': '\x0c',
+      'f1': '\x1bOP',
+      'f2': '\x1bOQ',
+      'f3': '\x1bOR',
+      'f4': '\x1bOS',
+      'f5': '\x1b[15~',
+      'f6': '\x1b[17~',
+      'f7': '\x1b[18~',
+      'f8': '\x1b[19~',
+      'f9': '\x1b[20~',
+      'f10': '\x1b[21~',
+      'f11': '\x1b[23~',
+      'f12': '\x1b[24~',
+    };
+    var seq = sequences[key];
+    if (seq == null) return;
+
+    // Sticky modifiers behave like a Mac keyboard: they apply to the next key.
+    if (key == 'tab' && shiftActive) {
+      seq = '\x1b[Z'; // back-tab
+    } else if (key == 'enter' && shiftActive) {
+      seq = '\n'; // Shift+Return inserts a newline instead of submitting
+    } else if (const {'up', 'down', 'left', 'right', 'home', 'end', 'pgup', 'pgdn'}.contains(key) &&
+        (ctrlActive || altActive || shiftActive)) {
+      seq = _modifiedNavigationSequence(key, ctrl: ctrlActive, alt: altActive, shift: shiftActive);
+    }
+
+    final usedModifiers = ctrlActive || altActive || shiftActive || metaActive;
+    ctrlActive = false;
+    altActive = false;
+    shiftActive = false;
+    metaActive = false;
+
+    if (isDemo) {
+      _demoInput(seq);
+    } else {
+      _shell?.write(Uint8List.fromList(utf8.encode(seq)));
+      bytesOut += seq.length;
+    }
+    if (usedModifiers) _notify();
+  }
+
+  /// Encodes Ctrl/Alt/Shift into the xterm modifier parameter, e.g. Shift+Up
+  /// becomes ESC[1;2A and Ctrl+Left becomes ESC[1;5D.
+  static String _modifiedNavigationSequence(
+    String key, {
+    required bool ctrl,
+    required bool alt,
+    required bool shift,
+  }) {
+    final mod = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
+    if (mod == 1) {
+      return switch (key) {
+        'up' => '\x1b[A',
+        'down' => '\x1b[B',
+        'right' => '\x1b[C',
+        'left' => '\x1b[D',
+        'home' => '\x1b[H',
+        'end' => '\x1b[F',
+        'pgup' => '\x1b[5~',
+        'pgdn' => '\x1b[6~',
+        _ => '',
+      };
+    }
+    return switch (key) {
+      'up' => '\x1b[1;${mod}A',
+      'down' => '\x1b[1;${mod}B',
+      'right' => '\x1b[1;${mod}C',
+      'left' => '\x1b[1;${mod}D',
+      'home' => '\x1b[1;${mod}H',
+      'end' => '\x1b[1;${mod}F',
+      'pgup' => '\x1b[5;${mod}~',
+      'pgdn' => '\x1b[6;${mod}~',
+      _ => '',
+    };
+  }
+
+  /// Sends a Ctrl-modified character (for the on-screen Ctrl key).
+  static String _applyShift(String value) {
+    if (value.length != 1) return value;
+    final code = value.codeUnitAt(0);
+    if (code >= 97 && code <= 122) return value.toUpperCase();
+    const shifted = <String, String>{
+      '1': '!', '2': '@', '3': '#', '4': r'$', '5': '%', '6': '^', '7': '&',
+      '8': '*', '9': '(', '0': ')', '`': '~', '-': '_', '=': '+', '[': '{',
+      ']': '}', r'\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?',
+    };
+    return shifted[value] ?? value;
+  }
+
+  void toggleModifier(String key) {
+    switch (key) {
+      case 'ctrl':
+        ctrlActive = !ctrlActive;
+      case 'alt':
+        altActive = !altActive;
+      case 'shift':
+        shiftActive = !shiftActive;
+      case 'meta':
+        metaActive = !metaActive;
+    }
+    _notify();
+  }
+
+  /// Writes a terminal reply (for example an OSC colour response) straight to
+  /// the remote shell without going through the modifier or history pipeline.
+  void sendTerminalReply(String data) {
+    if (isDemo) return;
+    _writeRaw(data);
+  }
+
+  void sendCtrl(String char) {
+    if (char.isEmpty) return;
+    final code = char.toUpperCase().codeUnitAt(0);
+    if (code < 64 || code > 95) return;
+    final ctrl = String.fromCharCode(code - 64);
+    if (isDemo) {
+      _demoInput(ctrl);
+    } else {
+      _writeRaw(ctrl);
+    }
+  }
+
+  Future<SftpService> openSftp() async {
+    if (_sftp != null) return _sftp!;
+    final client = _client;
+    if (client == null) throw StateError('Connect to the host before opening SFTP.');
+    final service = SftpService(client);
+    _sftp = service;
+    return service;
+  }
+
+  ForwardManager requireForwardManager() {
+    final existing = _forwards;
+    if (existing != null) return existing;
+    final client = _client;
+    if (client == null) throw StateError('Connect to the host before starting a tunnel.');
+    final manager = ForwardManager(client: client);
+    _forwards = manager;
+    return manager;
+  }
+
+  Future<ForwardManager?> ensureForwardManager() async {
+    if (_client == null) return null;
+    return requireForwardManager();
+  }
+
+  void updateAppearance({String? palette, double? size}) {
+    if (palette != null) paletteId = palette;
+    if (size != null) fontSize = size;
+    _notify();
+  }
+
+  Future<void> disconnect() async {
+    _closingIntentionally = true;
+    await _stdoutSub?.cancel();
+    await _stderrSub?.cancel();
+    _stdoutSub = null;
+    _stderrSub = null;
+    try {
+      _shell?.close();
+    } catch (_) {}
+    try {
+      await _client?.close();
+    } catch (_) {}
+    _teardown();
+    if (status != SessionStatus.failed) {
+      status = SessionStatus.disconnected;
+    }
+    disconnectedAt = DateTime.now();
+    _notify();
+  }
+
+  void _teardown() {
+    _shell = null;
+    _client = null;
+    unawaited(_sftp?.close());
+    _sftp = null;
+    unawaited(_forwards?.stopAll());
+    _forwards = null;
+  }
+
+  void _notify() {
+    notifyListeners();
+    onChanged?.call();
+  }
+
+  @override
+  void dispose() {
+    _closingIntentionally = true;
+    _stdoutSub?.cancel();
+    _stderrSub?.cancel();
+    try {
+      _shell?.close();
+      _client?.close();
+    } catch (_) {}
+    _forwards?.dispose();
+    terminalController.dispose();
+    super.dispose();
+  }
+
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    final lower = text.toLowerCase();
+    if (lower.contains('socketexception') || lower.contains('connection refused')) {
+      return 'Could not reach ${host.address}:${host.port}. Check the address, port and network.';
+    }
+    if (lower.contains('timeout') || lower.contains('timed out')) {
+      return 'The connection to ${host.address}:${host.port} timed out.';
+    }
+    if (lower.contains('all authentication methods failed') || lower.contains('authentication failed')) {
+      return 'Authentication failed. Check the username, password or SSH key.';
+    }
+    if (lower.contains('no matching') && lower.contains('host key')) {
+      return 'The server and this device do not share a compatible key exchange algorithm.';
+    }
+    if (lower.contains('host key') || lower.contains('rejected')) {
+      return 'The host key was rejected. The connection was closed to protect you.';
+    }
+    if (text.length > 240) return '${text.substring(0, 240)}…';
+    return text;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Demo shell
+  // ---------------------------------------------------------------------------
+
+  final List<String> _demoHistory = <String>[];
+  int _demoHistoryIndex = 0;
+  String _demoBuffer = '';
+  final bool _demoUnlocked = true;
+
+  void _startDemo() {
+    terminal.write('\x1b[2J\x1b[H');
+    terminal.write('\x1b[38;5;191m●\x1b[0m  \x1b[1mSSHLink demo\x1b[0m\r\n');
+    terminal.write('   A safe sandbox session. No server required.\r\n');
+    terminal.write('   Type \x1b[38;5;191mhelp\x1b[0m to see the available commands.\r\n\r\n');
+    _demoPrompt();
+  }
+
+  void _demoPrompt() {
+    terminal.write('\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m~\x1b[0m \x1b[38;5;191m❯\x1b[0m ');
+  }
+
+  void _demoInput(String data) {
+    if (!_demoUnlocked) return;
+    for (var i = 0; i < data.length; i++) {
+      final char = data[i];
+      if (char == '\r' || char == '\n') {
+        terminal.write('\r\n');
+        final command = _demoBuffer;
+        _demoBuffer = '';
+        _demoExecute(command);
+        _demoPrompt();
+      } else if (char == '\x7f' || char == '\b') {
+        if (_demoBuffer.isNotEmpty) {
+          _demoBuffer = _demoBuffer.substring(0, _demoBuffer.length - 1);
+          terminal.write('\b \b');
+        }
+      } else if (char == '\x03') {
+        terminal.write('^C\r\n');
+        _demoBuffer = '';
+        _demoPrompt();
+      } else if (char == '\x1b') {
+        // Basic arrow-key history support for the demo shell.
+        if (i + 2 < data.length && data[i + 1] == '[') {
+          final code = data[i + 2];
+          if (code == 'A' && _demoHistory.isNotEmpty) {
+            _demoHistoryIndex = (_demoHistoryIndex - 1).clamp(0, _demoHistory.length - 1);
+            _replaceDemoLine(_demoHistory[_demoHistoryIndex]);
+          } else if (code == 'B' && _demoHistory.isNotEmpty) {
+            _demoHistoryIndex = (_demoHistoryIndex + 1).clamp(0, _demoHistory.length - 1);
+            _replaceDemoLine(_demoHistory[_demoHistoryIndex]);
+          }
+          i += 2;
+        }
+      } else if (char.codeUnitAt(0) >= 32) {
+        _demoBuffer += char;
+        terminal.write(char);
+      }
+    }
+  }
+
+  void _replaceDemoLine(String text) {
+    terminal.write('\r\x1b[2K\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m~\x1b[0m \x1b[38;5;191m❯\x1b[0m $text');
+    _demoBuffer = text;
+  }
+
+  void _demoExecute(String raw) {
+    final command = raw.trim();
+    if (command.isEmpty) return;
+    if (command != 'clear') {
+      _demoHistory.add(command);
+      _demoHistoryIndex = _demoHistory.length;
+    }
+    final parts = command.split(RegExp(r'\s+'));
+    final name = parts.first;
+    final args = parts.skip(1).toList();
+    switch (name) {
+      case 'help':
+        _demoPrint('''
+\x1b[38;5;191mSSHLink demo shell\x1b[0m
+Available commands:
+  help              this message
+  neofetch          pretty system summary
+  ls [-la]          list the demo filesystem
+  pwd               print working directory
+  whoami            current user
+  hostname          machine name
+  date              current date
+  uname -a          kernel information
+  uptime            system uptime
+  df -h             disk usage
+  free -h           memory usage
+  echo <text>       print text
+  cat <file>        read a demo file
+  history           command history
+  clear             clear the screen
+  exit              close the demo
+''');
+      case 'neofetch':
+        _demoPrint('''
+\x1b[38;5;191m       ╭──────╮       \x1b[0m  \x1b[1mdemo@sshlink\x1b[0m
+\x1b[38;5;191m       │ ▟▙   │       \x1b[0m  ────────────────
+\x1b[38;5;191m       │ ███  │       \x1b[0m  OS: SSHLink Demo
+\x1b[38;5;191m       ╰──┬─┬─╯       \x1b[0m  Kernel: 6.8.0-sshlink
+\x1b[38;5;191m          ╵ ╵         \x1b[0m  Shell: sshlink-sh 1.0
+                          Terminal: xterm-256color
+                          Memory: 128 MiB / 1024 MiB
+                          Uptime: just now
+''');
+      case 'ls':
+        _demoPrint('''
+\x1b[38;5;113mDocuments\x1b[0m  \x1b[38;5;113mProjects\x1b[0m  README.md  deploy.sh  notes.txt''');
+        break;
+      case 'pwd':
+        _demoPrint('/home/demo');
+        break;
+      case 'whoami':
+        _demoPrint('demo');
+        break;
+      case 'hostname':
+        _demoPrint('sshlink-demo');
+        break;
+      case 'date':
+        _demoPrint(DateTime.now().toString());
+        break;
+      case 'uname':
+        _demoPrint('Linux sshlink-demo 6.8.0-sshlink #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux');
+        break;
+      case 'uptime':
+        _demoPrint(' 09:41:00 up 3 days, 4:20, 1 user, load average: 0.14, 0.12, 0.09');
+        break;
+      case 'df':
+        _demoPrint('''
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        80G   24G   52G  32% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm''');
+        break;
+      case 'free':
+        _demoPrint('''
+               total        used        free      shared  buff/cache
+Mem:           1024Mi       128Mi       640Mi       4.0Mi       256Mi
+Swap:             0B          0B          0B''');
+        break;
+      case 'echo':
+        _demoPrint(args.join(' '));
+        break;
+      case 'cat':
+        if (args.isEmpty) {
+          _demoPrint('usage: cat <file>');
+        } else if (args.first == 'README.md') {
+          _demoPrint('# SSHLink\n\nA fast, private SSH client with a single codebase for\nfive platforms. No account. No cloud. Your vault stays on\nyour device.\n\nThis is a demo session: connect a real host from the Hosts tab.');
+        } else if (args.first == 'notes.txt') {
+          _demoPrint('Remember: rotate the homelab deploy key next Friday.\nThe staging box lives behind the jump host.');
+        } else {
+          _demoPrint("cat: ${args.first}: No such file or directory");
+        }
+        break;
+      case 'history':
+        if (_demoHistory.isEmpty) {
+          _demoPrint('(no history)');
+        } else {
+          for (var i = 0; i < _demoHistory.length; i++) {
+            _demoPrint('${(i + 1).toString().padLeft(4)}  ${_demoHistory[i]}');
+          }
+        }
+        break;
+      case 'clear':
+        terminal.write('\x1b[2J\x1b[H');
+        break;
+      case 'exit':
+        terminal.write('\x1b[38;5;245mDemo session closed. Reopen it from Sessions.\x1b[0m\r\n');
+        status = SessionStatus.disconnected;
+        disconnectedAt = DateTime.now();
+        _notify();
+        break;
+      default:
+        if (command.startsWith('git ')) {
+          _demoPrint('On branch main\nYour branch is up to date with \'origin/main\'.\n\nnothing to commit, working tree clean');
+        } else {
+          _demoPrint("\x1b[38;5;245msh: $name: command not found. Try 'help'.\x1b[0m");
+        }
+    }
+  }
+
+  void _demoPrint(String text) {
+    terminal.write('$text\r\n');
+  }
+}
