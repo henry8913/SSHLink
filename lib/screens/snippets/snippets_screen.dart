@@ -99,7 +99,8 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
           icon: Icons.copy_rounded,
           onTap: () async {
             await Clipboard.setData(ClipboardData(text: snippet.command));
-            if (context.mounted) showToast(context, 'Snippet copied');
+            if (!mounted) return;
+            showToast(context, 'Snippet copied');
           },
         ),
         ActionSheetItem(

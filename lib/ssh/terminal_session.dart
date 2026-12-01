@@ -588,8 +588,8 @@ class TerminalSession extends ChangeNotifier {
       'left' => '\x1b[1;${mod}D',
       'home' => '\x1b[1;${mod}H',
       'end' => '\x1b[1;${mod}F',
-      'pgup' => '\x1b[5;${mod}~',
-      'pgdn' => '\x1b[6;${mod}~',
+      'pgup' => '\x1b[5;$mod~',
+      'pgdn' => '\x1b[6;$mod~',
       _ => '',
     };
   }

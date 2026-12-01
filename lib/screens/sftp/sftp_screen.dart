@@ -186,7 +186,7 @@ class _SftpScreenState extends State<SftpScreen> {
                 child: isImage
                     ? InteractiveViewer(
                         maxScale: 4,
-                        child: Center(child: Image.memory(Uint8List.fromList(bytes), errorBuilder: (_, __, ___) => const _PreviewError())),
+                        child: Center(child: Image.memory(Uint8List.fromList(bytes), errorBuilder: (_, _, _) => const _PreviewError())),
                       )
                     : SingleChildScrollView(
                         padding: const EdgeInsets.all(16),
@@ -361,7 +361,7 @@ class _SftpScreenState extends State<SftpScreen> {
                             controller: _scrollController,
                             physics: const AlwaysScrollableScrollPhysics(),
                             itemCount: _entries.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 6),
+                            separatorBuilder: (_, _) => const SizedBox(height: 6),
                             itemBuilder: (context, index) {
                               final entry = _entries[index];
                               return _FileRow(

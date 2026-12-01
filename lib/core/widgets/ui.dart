@@ -107,7 +107,7 @@ class SectionLabel extends StatelessWidget {
                   ),
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );
@@ -960,7 +960,7 @@ class InfoBanner extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: fg, height: 1.4),
             ),
           ),
-          if (action != null) action!,
+          ?action,
         ],
       ),
     );

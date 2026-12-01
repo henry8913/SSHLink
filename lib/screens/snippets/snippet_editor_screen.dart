@@ -252,9 +252,10 @@ class _SnippetEditorScreenState extends State<SnippetEditorScreen> {
                             confirmLabel: 'Delete',
                             destructive: true,
                           );
-                          if (!confirmed || !mounted) return;
+                          if (!confirmed || !context.mounted) return;
                           await context.read<AppState>().deleteSnippet(widget.snippet!.id);
-                          if (mounted) Navigator.of(context).pop();
+                          if (!context.mounted) return;
+                          Navigator.of(context).pop();
                         },
                       ),
                     ],
