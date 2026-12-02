@@ -113,7 +113,7 @@ flutter analyze
 flutter test
 ```
 
-### macOS (da questo Mac)
+### macOS
 
 ```bash
 flutter run -d macos
@@ -224,7 +224,7 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 - Non esistono account, telemetria, sincronizzazione cloud o log remoti. L'unico traffico
   di rete è verso i server SSH che configuri, più l'eventuale smoke test manuale.
 
-## Stato dei test (su questa macchina)
+## Stato dei test
 
 | Verifica | Risultato |
 | --- | --- |
@@ -238,7 +238,7 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 | Sessione app end-to-end + SFTP (`SSHLINK_NETWORK_TESTS=1`) | passato |
 | Windows / Linux | progetto generato; compila sul sistema target (vedi sopra) |
 
-L'emulatore Android headless API 37 su questa macchina con 8 GB ha mostrato
+L'emulatore Android headless API 37 con 8 GB ha mostrato
 l'onboarding dell'app ma il suo `system_server` ha prodotto ANR con rendering software;
 l'APK in sé è stato compilato, installato e avviato. Usa l'emulatore con accelerazione
 hardware di Android Studio per i test interattivi.
