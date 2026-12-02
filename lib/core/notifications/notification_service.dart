@@ -67,11 +67,12 @@ class NotificationService {
             : 'Connected to ${hosts.length} hosts: ${hosts.take(3).join(', ')}${hosts.length > 3 ? '…' : ''}';
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
-        'ssh_sessions',
+        'ssh_sessions_v2',
         'SSH sessions',
         channelDescription: 'Shown while an SSH session is open',
-        importance: Importance.low,
-        priority: Priority.low,
+        importance: Importance.high,
+        priority: Priority.high,
+        visibility: NotificationVisibility.public,
         ongoing: true,
         autoCancel: false,
         onlyAlertOnce: true,
@@ -85,12 +86,14 @@ class NotificationService {
         presentSound: false,
         presentBanner: true,
         presentList: true,
+        interruptionLevel: InterruptionLevel.active,
         threadIdentifier: 'ssh_sessions',
       ),
       macOS: DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: false,
         presentSound: false,
+        interruptionLevel: InterruptionLevel.active,
         threadIdentifier: 'ssh_sessions',
       ),
     );

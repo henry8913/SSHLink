@@ -252,7 +252,7 @@ class TerminalSettingsScreen extends StatelessWidget {
                           ),
                           AppSwitchRow(
                             title: 'Keep the remote session with tmux',
-                            subtitle: 'Reattach to the same tmux session after a reconnect (requires tmux on the server)',
+                            subtitle: 'On by default: reattach to the same tmux session after a reconnect (ignored if tmux is missing)',
                             value: settings.persistWithTmux,
                             onChanged: (value) => app.updateSettings(settings.copyWith(persistWithTmux: value)),
                             icon: Icons.layers_outlined,

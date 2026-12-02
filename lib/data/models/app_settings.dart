@@ -85,7 +85,7 @@ class AppSettings {
     this.appLockEnabled = false,
     this.appLockTimeoutSeconds = 0,
     this.sessionNotifications = false,
-    this.persistWithTmux = false,
+    this.persistWithTmux = true,
   });
 
   final AppThemeMode themeMode;
@@ -265,7 +265,7 @@ class AppSettings {
       appLockEnabled: asBool(json['appLockEnabled']),
       appLockTimeoutSeconds: asInt(json['appLockTimeoutSeconds']),
       sessionNotifications: asBool(json['sessionNotifications']),
-      persistWithTmux: asBool(json['persistWithTmux']),
+      persistWithTmux: asBool(json['persistWithTmux'], true),
     );
   }
 }
