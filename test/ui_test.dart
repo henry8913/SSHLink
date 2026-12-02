@@ -143,7 +143,7 @@ void main() {
     expect(harness.state.hosts.length, 1);
   });
 
-  testWidgets('mobile: settings opens appearance and terminal preferences', (tester) async {
+  testWidgets('mobile: settings opens security and terminal preferences', (tester) async {
     _setSurface(tester, const Size(390, 844));
     final harness = (await tester.runAsync(_createHarness))!;
     addTearDown(harness.dispose);
@@ -154,15 +154,8 @@ void main() {
     await _settle(tester);
     expect(find.text('Local vault'), findsWidgets);
     expect(find.text('SECURITY'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('Theme'), 220, scrollable: find.byType(Scrollable).first);
-    expect(find.text('APPEARANCE'), findsOneWidget);
-    await tester.tap(find.text('Theme'));
-    await _settle(tester);
-    expect(find.text('ACCENT'), findsOneWidget);
-    expect(find.text('PREVIEW'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
-    await _settle(tester);
+    expect(find.text('App lock'), findsOneWidget);
+    expect(find.text('Session notifications'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Terminal theme'), 220, scrollable: find.byType(Scrollable).first);
     await _settle(tester);

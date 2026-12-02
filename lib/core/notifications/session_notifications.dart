@@ -35,7 +35,6 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
-      case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
         if (_notifiedForBackground) return;
@@ -48,6 +47,8 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
       case AppLifecycleState.detached:
         _notifiedForBackground = false;
         NotificationService.clearSession();
+      case AppLifecycleState.inactive:
+        break;
     }
   }
 
