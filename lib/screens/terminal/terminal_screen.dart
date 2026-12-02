@@ -45,6 +45,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   // Fallback for full-screen TUIs (htop, ...) that do not enable
   // mouse capture: translate touch drags and wheel events into PageUp/PageDown.
   static const double _tuiPageStep = 56;
+  static const double _tuiWheelStep = 24;
   double _tuiDrag = 0;
   double _tuiWheel = 0;
   int _tuiPointers = 0;
@@ -103,13 +104,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onTuiPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
     if (!_shouldPageScroll(_session.terminal)) return;
-    _tuiWheel += event.scrollDelta.dy;
-    while (_tuiWheel.abs() >= _tuiPageStep) {
+    double delta = 0;
+    if (event is PointerScrollEvent) {
+      delta = event.scrollDelta.dy;
+    } else if (event is PointerPanZoomUpdateEvent) {
+      delta = event.panDelta.dy;
+    }
+    if (delta == 0) return;
+    _tuiWheel += delta;
+    while (_tuiWheel.abs() >= _tuiWheelStep) {
       final scrollDown = _tuiWheel > 0;
       _session.sendKeyBarKey(scrollDown ? 'pgdn' : 'pgup');
-      _tuiWheel += scrollDown ? -_tuiPageStep : _tuiPageStep;
+      _tuiWheel += scrollDown ? -_tuiWheelStep : _tuiWheelStep;
     }
   }
 
