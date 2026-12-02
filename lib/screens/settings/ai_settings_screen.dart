@@ -152,7 +152,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                             label: 'Base URL',
                             hint: 'https://api.openai.com/v1',
                             prefixIcon: Icons.link_rounded,
-                            helper: 'Any OpenAI-compatible endpoint. Local URLs work without a key.',
+                            helper: 'Any OpenAI-compatible endpoint. Local URLs work without a key on desktop.',
                           ),
                           const SizedBox(height: 12),
                           AppTextField(

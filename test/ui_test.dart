@@ -525,6 +525,30 @@ void main() {
     expect(find.textContaining('ssh-ed25519'), findsWidgets);
   });
 
+  testWidgets('AI sheet asks for configuration when disabled', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final demo = harness.sessions.openDemo();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: TerminalScreen(session: demo),
+      ),
+    ));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Quick commands'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Ask AI'));
+    await _settle(tester);
+    expect(find.text('Open AI settings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('AI settings explain the optional provider configuration', (tester) async {
     _setSurface(tester, const Size(390, 844));
     final harness = await _createHarness();

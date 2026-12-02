@@ -242,7 +242,7 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 30 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 31 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |
