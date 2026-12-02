@@ -57,6 +57,7 @@ class SessionsScreen extends StatelessWidget {
             maxWidth: 860,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 AppPageHeader(
                   title: 'Sessions',

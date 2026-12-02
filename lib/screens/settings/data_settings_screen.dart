@@ -154,6 +154,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
                 maxWidth: 660,
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     const AppPageHeader(title: 'Your data', subtitle: 'Local-first, always portable', compact: true),
                     AppCard(

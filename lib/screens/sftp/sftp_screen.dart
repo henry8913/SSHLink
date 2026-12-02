@@ -189,6 +189,7 @@ class _SftpScreenState extends State<SftpScreen> {
                         child: Center(child: Image.memory(Uint8List.fromList(bytes), errorBuilder: (_, _, _) => const _PreviewError())),
                       )
                     : SingleChildScrollView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.all(16),
                         child: SelectableText(
                           _safeText(bytes),
@@ -358,6 +359,7 @@ class _SftpScreenState extends State<SftpScreen> {
                             ],
                           )
                         : ListView.separated(
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                             controller: _scrollController,
                             physics: const AlwaysScrollableScrollPhysics(),
                             itemCount: _entries.length,

@@ -420,6 +420,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           SheetHeader(title: 'Terminal theme', subtitle: 'Applies to this session', onClose: () => Navigator.pop(sheetContext)),
           Flexible(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [

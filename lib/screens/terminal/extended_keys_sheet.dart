@@ -81,6 +81,7 @@ Future<void> showExtendedKeys(BuildContext context, TerminalSession session) {
               Divider(height: 1, color: theme.foreground.withValues(alpha: 0.08)),
               Flexible(
                 child: SingleChildScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                   child: _ExtendedKeysBody(session: session, theme: theme),
                 ),

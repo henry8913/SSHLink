@@ -27,6 +27,7 @@ class AppearanceScreen extends StatelessWidget {
                 maxWidth: 680,
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     const AppPageHeader(title: 'Appearance', subtitle: 'Make it feel like yours', compact: true),
                     const SectionLabel('Theme'),

@@ -64,6 +64,7 @@ class KeychainScreen extends StatelessWidget {
                 maxWidth: 780,
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     AppPageHeader(
                       title: 'Keychain',
@@ -429,6 +430,7 @@ class _KeyCard extends StatelessWidget {
             SheetHeader(title: sshKey.name, subtitle: '${sshKey.type.label} · created ${_date(sshKey.createdAt)}', onClose: () => Navigator.pop(sheetContext)),
             Flexible(
               child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

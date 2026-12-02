@@ -43,6 +43,7 @@ class SettingsScreen extends StatelessWidget {
             maxWidth: 780,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 AppPageHeader(
                   title: 'Settings',

@@ -105,6 +105,7 @@ class AppSheetBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Flexible(
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(
           padding.resolve(TextDirection.ltr).left,
           padding.resolve(TextDirection.ltr).top,
@@ -152,6 +153,7 @@ Future<void> showActionSheet(
           SheetHeader(title: title, subtitle: subtitle, onClose: () => Navigator.pop(sheetContext)),
           Flexible(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               children: [
@@ -297,9 +299,10 @@ Future<String?> showInputDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: c.surface,
-      scrollable: true,
       title: Text(title, textAlign: TextAlign.center),
-      content: Column(
+      content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (message != null) ...[
@@ -316,6 +319,7 @@ Future<String?> showInputDialog(
             onSubmitted: (value) => Navigator.pop(dialogContext, value),
           ),
         ],
+        ),
       ),
       actionsAlignment: MainAxisAlignment.center,
       actions: [
@@ -354,6 +358,7 @@ Future<T?> showOptionSheet<T>(
           SheetHeader(title: title, subtitle: subtitle, onClose: () => Navigator.pop(sheetContext)),
           Flexible(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
               children: [

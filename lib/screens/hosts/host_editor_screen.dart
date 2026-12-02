@@ -253,6 +253,7 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
             SheetHeader(title: 'Terminal theme', subtitle: 'Overrides the global theme for this host', onClose: () => Navigator.pop(sheetContext)),
             Flexible(
               child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                 children: [
@@ -310,6 +311,7 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
                   maxWidth: 720,
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
                   child: ListView(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
                       _HostPreview(
                         label: _label.text,

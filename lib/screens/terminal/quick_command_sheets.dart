@@ -251,6 +251,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                       compact: true,
                     )
                   : ListView.separated(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       itemCount: snippets.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -355,6 +356,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                         ),
                         Expanded(
                           child: ListView.separated(
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                             itemCount: history.length,
                             separatorBuilder: (_, _) => const SizedBox(height: 6),

@@ -125,6 +125,7 @@ class _SnippetEditorScreenState extends State<SnippetEditorScreen> {
                 maxWidth: 700,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     AppCard(
                       padding: const EdgeInsets.all(16),

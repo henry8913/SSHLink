@@ -204,6 +204,7 @@ class _KeyEditorScreenState extends State<KeyEditorScreen> {
             SheetHeader(title: 'Key created', subtitle: key.name, onClose: () => Navigator.pop(sheetContext)),
             Flexible(
               child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -301,6 +302,7 @@ class _KeyEditorScreenState extends State<KeyEditorScreen> {
                 maxWidth: 640,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     AppSegmented<KeyEditorMode>(
                       values: KeyEditorMode.values,

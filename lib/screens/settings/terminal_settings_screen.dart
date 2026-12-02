@@ -93,6 +93,7 @@ class TerminalSettingsScreen extends StatelessWidget {
                 maxWidth: 700,
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     const AppPageHeader(title: 'Terminal', subtitle: 'Defaults for every new session', compact: true),
                     const SectionLabel('Theme'),

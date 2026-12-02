@@ -110,6 +110,7 @@ class _SessionToolsState extends State<_SessionTools> {
       );
     }
     return ListView.separated(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: snippets.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -190,6 +191,7 @@ class _SessionToolsState extends State<_SessionTools> {
         ),
         Expanded(
           child: ListView.separated(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             itemCount: entries.length,
             separatorBuilder: (_, _) => const SizedBox(height: 6),
@@ -247,6 +249,7 @@ class _SessionToolsState extends State<_SessionTools> {
   Widget _buildTheme(AppState app) {
     final c = context.colors;
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         const SectionLabel('Theme'),

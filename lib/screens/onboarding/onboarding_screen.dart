@@ -143,6 +143,7 @@ class _WelcomeSlide extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(26, 18, 26, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,6 +321,7 @@ class _TerminalSlide extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(26, 24, 26, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,6 +355,7 @@ class _VaultSlide extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(26, 24, 26, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -104,6 +104,7 @@ class _ForwardsScreenState extends State<ForwardsScreen> {
                 maxWidth: 760,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     AppPageHeader(
                       title: 'Tunnels',

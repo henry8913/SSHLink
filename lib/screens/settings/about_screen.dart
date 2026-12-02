@@ -25,6 +25,7 @@ class AboutScreen extends StatelessWidget {
                 maxWidth: 620,
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     Center(
                       child: Column(

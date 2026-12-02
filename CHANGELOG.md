@@ -11,6 +11,11 @@ All notable changes to SSHLink are documented here. The format follows
 - Libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
 - Creazione di un comando direttamente da Quick commands, senza uscire dal terminale
 
+### Changed
+
+- Moduli e dialoghi si alzano sopra la tastiera e restano scrollabili
+- Scorrendo una lista o un modulo la tastiera si chiude automaticamente
+
 ## [1.0.0] — 2026-12-01
 
 First public release.

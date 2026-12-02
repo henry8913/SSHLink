@@ -286,6 +286,7 @@ class _HostsScreenState extends State<HostsScreen> {
             maxWidth: 900,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(

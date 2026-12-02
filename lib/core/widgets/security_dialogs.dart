@@ -128,7 +128,6 @@ Future<String?> showPasswordDialog(BuildContext context, PasswordPromptData data
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) => AlertDialog(
         backgroundColor: c.surface,
-        scrollable: true,
         icon: Container(
           width: 54,
           height: 54,
@@ -136,7 +135,9 @@ Future<String?> showPasswordDialog(BuildContext context, PasswordPromptData data
           child: Icon(Icons.key_rounded, color: c.primaryText, size: 25),
         ),
         title: Text(data.title),
-        content: Column(
+        content: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -163,6 +164,7 @@ Future<String?> showPasswordDialog(BuildContext context, PasswordPromptData data
               style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, color: c.tertiaryText),
             ),
           ],
+          ),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
         actions: [
