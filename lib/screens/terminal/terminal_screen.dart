@@ -104,14 +104,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onTuiPointerSignal(PointerSignalEvent event) {
-    if (!_shouldPageScroll(_session.terminal)) return;
-    double delta = 0;
-    if (event is PointerScrollEvent) {
-      delta = event.scrollDelta.dy;
-    } else if (event is PointerPanZoomUpdateEvent) {
-      delta = event.panDelta.dy;
-    }
-    if (delta == 0) return;
+    if (event is PointerScrollEvent) _pageTui(event.scrollDelta.dy);
+  }
+
+  void _onTuiPanZoomUpdate(PointerPanZoomUpdateEvent event) {
+    _pageTui(event.panDelta.dy);
+  }
+
+  void _pageTui(double delta) {
+    if (delta == 0 || !_shouldPageScroll(_session.terminal)) return;
     _tuiWheel += delta;
     while (_tuiWheel.abs() >= _tuiWheelStep) {
       final scrollDown = _tuiWheel > 0;
@@ -607,6 +608,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           onPointerCancel: _onTuiPointerUp,
                           onPointerMove: _onTuiPointerMove,
                           onPointerSignal: _onTuiPointerSignal,
+                          onPointerPanZoomUpdate: _onTuiPanZoomUpdate,
                           child: TerminalView(
                             session.terminal,
                             controller: session.terminalController,
