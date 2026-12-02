@@ -4,6 +4,7 @@ import 'dart:io';
 
 enum AiProvider {
   openai,
+  openrouter,
   anthropic,
   gemini,
   custom;
@@ -14,6 +15,7 @@ enum AiProvider {
 
   String get label => switch (this) {
         AiProvider.openai => 'OpenAI',
+        AiProvider.openrouter => 'OpenRouter',
         AiProvider.anthropic => 'Claude',
         AiProvider.gemini => 'Gemini',
         AiProvider.custom => 'Custom',
@@ -21,6 +23,7 @@ enum AiProvider {
 
   String get defaultBaseUrl => switch (this) {
         AiProvider.openai => 'https://api.openai.com/v1',
+        AiProvider.openrouter => 'https://openrouter.ai/api/v1',
         AiProvider.anthropic => 'https://api.anthropic.com',
         AiProvider.gemini => 'https://generativelanguage.googleapis.com',
         AiProvider.custom => 'https://',
@@ -28,6 +31,7 @@ enum AiProvider {
 
   String get defaultModel => switch (this) {
         AiProvider.openai => 'gpt-4o-mini',
+        AiProvider.openrouter => 'openai/gpt-4o-mini',
         AiProvider.anthropic => 'claude-sonnet-4-5',
         AiProvider.gemini => 'gemini-2.5-flash',
         AiProvider.custom => 'gpt-4o-mini',
@@ -94,7 +98,7 @@ class AiCommandGenerator {
             apiKey: key,
             timeout: timeout,
           ),
-        AiProvider.openai || AiProvider.custom => await _openAi(
+        AiProvider.openai || AiProvider.openrouter || AiProvider.custom => await _openAi(
             prompt: trimmedPrompt,
             system: system,
             baseUrl: baseUrl,

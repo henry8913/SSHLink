@@ -68,7 +68,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - allega file via SFTP in `/tmp` con percorso inserito nel prompt
 
 **AI opzionale**
-- generazione di comandi con un endpoint OpenAI-compatible, OpenRouter o Ollama
+- generazione di comandi con OpenAI, OpenRouter, Claude, Gemini o un endpoint compatibile
 - API key cifrata nel vault e nessun server SSHLink
 - rischio evidenziato, comando da copiare, inserire o salvare come snippet
 - nessuna esecuzione automatica e nessun output del terminale inviato al provider

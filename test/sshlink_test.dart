@@ -58,6 +58,7 @@ void main() {
       expect(AiCommandGenerator.endpoint('https://api.openai.com/v1').path, '/v1/chat/completions');
       expect(AiCommandGenerator.endpoint('https://openrouter.ai/api/v1').path, '/api/v1/chat/completions');
       expect(AiCommandGenerator.endpoint('https://example.com/custom/chat/completions').path, '/custom/chat/completions');
+      expect(AiCommandGenerator.endpoint('https://openrouter.ai/api/v1').path, '/api/v1/chat/completions');
       expect(AiCommandGenerator.anthropicEndpoint('https://api.anthropic.com').path, '/v1/messages');
       final gemini = AiCommandGenerator.geminiEndpoint('https://generativelanguage.googleapis.com', 'gemini-2.5-flash', 'secret');
       expect(gemini.path, '/v1beta/models/gemini-2.5-flash:generateContent');
