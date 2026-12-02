@@ -132,7 +132,8 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
     widget.session.sendText(command);
   }
 
-  Future<void> _historyActions(String command) async {
+  Future<void> _historyActions(CommandHistoryEntry entry) async {
+    final command = entry.command;
     await showActionSheet(
       context,
       title: 'Command',
@@ -146,6 +147,14 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
           onTap: () async {
             await Clipboard.setData(ClipboardData(text: command));
             if (mounted) showToast(context, 'Command copied');
+          },
+        ),
+        ActionSheetItem(
+          label: 'Delete from history',
+          icon: Icons.delete_outline_rounded,
+          onTap: () async {
+            await context.read<AppState>().deleteHistoryEntry(entry.id);
+            if (mounted) showToast(context, 'Removed from history');
           },
         ),
       ],
@@ -379,7 +388,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                                 shadow: false,
                                 border: true,
                                 onTap: () => _runHistory(entry.command),
-                                onLongPress: () => _historyActions(entry.command),
+                                onLongPress: () => _historyActions(entry),
                                 child: Row(
                                   children: [
                                     Icon(Icons.chevron_right_rounded, size: 16, color: c.tertiaryText),
@@ -428,7 +437,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
           child: Text(
-            _tab == 0 ? 'Tap to run · long-press for paste, pin or edit' : 'Tap to run · long-press for more options',
+            _tab == 0 ? 'Tap to run · long-press for paste, pin or edit' : 'Tap to run · passwords and hidden input are not saved',
             style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, color: c.tertiaryText),
           ),
         ),

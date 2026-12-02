@@ -13,6 +13,7 @@ import '../data/store.dart';
 import 'forward_manager.dart';
 import 'device_info_service.dart';
 import 'sftp_service.dart';
+import 'terminal_privacy.dart';
 import 'session_prompts.dart';
 
 enum SessionStatus {
@@ -82,6 +83,8 @@ class TerminalSession extends ChangeNotifier {
   bool _closingIntentionally = false;
   String? _cachedPassword;
   final StringBuffer _inputTracker = StringBuffer();
+  String _recentOutput = '';
+  bool _sensitiveInput = false;
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -121,6 +124,9 @@ class TerminalSession extends ChangeNotifier {
     if (isDemo) return;
     if (isBusy || isConnected) return;
     _closingIntentionally = false;
+    _sensitiveInput = false;
+    _recentOutput = '';
+    _inputTracker.clear();
     status = SessionStatus.connecting;
     errorMessage = null;
     disconnectedAt = null;
@@ -182,10 +188,10 @@ class TerminalSession extends ChangeNotifier {
           );
       _stdoutSub = const Utf8Decoder(allowMalformed: true)
           .bind(shell.stdout.transform(counter()))
-          .listen(terminal.write);
+          .listen(_handleRemoteText);
       _stderrSub = const Utf8Decoder(allowMalformed: true)
           .bind(shell.stderr.transform(counter()))
-          .listen(terminal.write);
+          .listen(_handleRemoteText);
       unawaited(shell.done.then((_) => _handleRemoteClosed('The remote shell exited.')));
       unawaited(client.done.then((_) => _handleRemoteClosed('Connection closed by the server.')));
 
@@ -394,6 +400,18 @@ class TerminalSession extends ChangeNotifier {
     _shell?.resizeTerminal(width, height, pixelWidth, pixelHeight);
   }
 
+  void _handleRemoteText(String text) {
+    terminal.write(text);
+    _recentOutput = (_recentOutput + text).length > 400
+        ? (_recentOutput + text).substring((_recentOutput + text).length - 400)
+        : _recentOutput + text;
+    if (looksLikePasswordPrompt(_recentOutput)) {
+      _sensitiveInput = true;
+      _inputTracker.clear();
+      _recentOutput = '';
+    }
+  }
+
   void _handleRemoteClosed(String reason) {
     if (_closingIntentionally || isDemo) return;
     if (status == SessionStatus.disconnected || status == SessionStatus.failed) return;
@@ -463,6 +481,15 @@ class TerminalSession extends ChangeNotifier {
 
   void _trackInput(String data) {
     if (!settings.historyEnabled) return;
+    if (_sensitiveInput) {
+      for (final rune in data.runes) {
+        if (rune == 13 || rune == 10 || rune == 3) {
+          _sensitiveInput = false;
+          _inputTracker.clear();
+        }
+      }
+      return;
+    }
     for (final rune in data.runes) {
       if (rune == 13) {
         final command = _inputTracker.toString().trim();

@@ -4,6 +4,7 @@ import 'package:sshlink/core/theme/app_theme.dart';
 import 'package:sshlink/core/theme/terminal_themes.dart';
 import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
+import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/core/theme/app_colors.dart';
 import 'package:sshlink/core/widgets/ui.dart';
 import 'package:sshlink/data/models/app_settings.dart';
@@ -107,6 +108,17 @@ Host *
       expect(hosts.first.identityFile, '~/.ssh/id_ed25519');
       expect(hosts.last.port, 22);
       expect(hosts.last.user, 'pi');
+    });
+  });
+
+  group('terminal privacy', () {
+    test('detects common password prompts', () {
+      expect(looksLikePasswordPrompt('[sudo] password for pi: '), isTrue);
+      expect(looksLikePasswordPrompt('Password: '), isTrue);
+      expect(looksLikePasswordPrompt("Enter passphrase for key '/home/pi/.ssh/id_ed25519': "), isTrue);
+      expect(looksLikePasswordPrompt('New password: '), isTrue);
+      expect(looksLikePasswordPrompt(r'user@host:~$ '), isFalse);
+      expect(looksLikePasswordPrompt('password: example output'), isFalse);
     });
   });
 

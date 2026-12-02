@@ -430,6 +430,11 @@ class AppState extends ChangeNotifier {
   // History
   // ---------------------------------------------------------------------------
 
+  Future<void> deleteHistoryEntry(String id) async {
+    _data.history.removeWhere((entry) => entry.id == id);
+    _changed();
+  }
+
   Future<void> addHistory(String command, {String? hostId, String hostLabel = '', String source = 'terminal'}) async {
     final trimmed = command.trim();
     if (trimmed.isEmpty || !settings.historyEnabled) return;

@@ -14,6 +14,7 @@ All notable changes to SSHLink are documented here. The format follows
 - Generatore di comandi AI opzionale con API key dell'utente, rischio evidenziato e nessuna esecuzione automatica
 - Import degli host da un file `~/.ssh/config`
 - Blocco app con Face ID, Touch ID o PIN e auto-lock configurabile
+- Le password e gli input nascosti non vengono salvati nella cronologia; le voci si possono eliminare singolarmente
 - Notifica locale quando una sessione SSH resta aperta in background
 - Decodifica UTF-8 in streaming per output remoto con caratteri multibyte
 
