@@ -73,6 +73,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
     super.dispose();
   }
 
+  bool _shouldPageScroll(Terminal terminal) {
+    // Full-screen TUIs own the screen: page them even when touch/mouse events
+    // are not exposed as mouse capture. A normal shell keeps local scrollback.
+    if (terminal.isUsingAltBuffer) return true;
+    return terminal.buffer.scrollBack == 0;
+  }
+
   void _onTuiPointerDown(PointerDownEvent event) {
     _tuiPointers++;
     _tuiDrag = 0;
@@ -86,8 +93,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _onTuiPointerMove(PointerMoveEvent event) {
     if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
-    final terminal = _session.terminal;
-    if (!terminal.isUsingAltBuffer || terminal.mouseMode != MouseMode.none) return;
+    if (!_shouldPageScroll(_session.terminal)) return;
     _tuiDrag += event.delta.dy;
     while (_tuiDrag.abs() >= _tuiPageStep) {
       final scrollDown = _tuiDrag < 0;
@@ -98,8 +104,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _onTuiPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    final terminal = _session.terminal;
-    if (!terminal.isUsingAltBuffer || terminal.mouseMode != MouseMode.none) return;
+    if (!_shouldPageScroll(_session.terminal)) return;
     _tuiWheel += event.scrollDelta.dy;
     while (_tuiWheel.abs() >= _tuiPageStep) {
       final scrollDown = _tuiWheel > 0;
