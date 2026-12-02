@@ -83,12 +83,27 @@ class _QuickCommandsSheet extends StatefulWidget {
 class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
   final TextEditingController _search = TextEditingController();
   int _tab = 0;
+  String _tag = 'all';
   String _query = '';
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _addSnippet() async {
+    final created = await showAppSheet<Snippet>(
+      context,
+      builder: (_) => const _QuickSnippetForm(),
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _tab = 0;
+      _tag = 'all';
+      _query = created.name;
+      _search.text = created.name;
+    });
   }
 
   void _runSnippet(Snippet snippet) {
@@ -143,10 +158,14 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
     final app = context.watch<AppState>();
     final c = context.colors;
     final q = _query.toLowerCase();
+    final tags = app.snippetTags;
     final snippets = app.snippets.where((snippet) {
+      if (_tag == 'favorites' && !snippet.favorite) return false;
+      if (_tag != 'all' && _tag != 'favorites' && !snippet.tags.contains(_tag)) return false;
       if (q.isEmpty) return true;
       return snippet.name.toLowerCase().contains(q) ||
           snippet.command.toLowerCase().contains(q) ||
+          snippet.description.toLowerCase().contains(q) ||
           snippet.tags.any((tag) => tag.toLowerCase().contains(q));
     }).toList()
       ..sort((a, b) {
@@ -167,11 +186,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
           trailing: IconButton(
             tooltip: 'New command',
             icon: const Icon(Icons.add_rounded),
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              navigator.pop();
-              navigator.push(MaterialPageRoute(builder: (_) => const SnippetEditorScreen()));
-            },
+            onPressed: _addSnippet,
           ),
         ),
         Padding(
@@ -195,6 +210,24 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
             ),
           ),
         ),
+        if (_tab == 0 && tags.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  PillChip(label: 'All', selected: _tag == 'all', onTap: () => setState(() => _tag = 'all')),
+                  const SizedBox(width: 7),
+                  PillChip(label: 'Favorites', selected: _tag == 'favorites', onTap: () => setState(() => _tag = 'favorites')),
+                  for (final tag in tags) ...[
+                    const SizedBox(width: 7),
+                    PillChip(label: tag, selected: _tag == tag, onTap: () => setState(() => _tag = tag)),
+                  ],
+                ],
+              ),
+            ),
+          ),
         Expanded(
           child: _tab == 0
               ? (snippets.isEmpty
@@ -203,7 +236,7 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
                       title: app.snippets.isEmpty ? 'No quick commands' : 'Nothing found',
                       description: app.snippets.isEmpty
                           ? 'Save the commands you use every day and run them here with one tap.'
-                          : 'Try another search term.',
+                          : 'Try another search term or filter.',
                       action: SizedBox(
                         width: 230,
                         child: PrimaryButton(
@@ -397,5 +430,119 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
     if (diff.inHours < 1) return '${diff.inMinutes}m ago';
     if (diff.inDays < 1) return '${diff.inHours}h ago';
     return '${diff.inDays}d ago';
+  }
+}
+
+class _QuickSnippetForm extends StatefulWidget {
+  const _QuickSnippetForm();
+
+  @override
+  State<_QuickSnippetForm> createState() => _QuickSnippetFormState();
+}
+
+class _QuickSnippetFormState extends State<_QuickSnippetForm> {
+  final _name = TextEditingController();
+  final _command = TextEditingController();
+  final _tags = TextEditingController();
+  final _description = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _command.dispose();
+    _tags.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    final command = _command.text.trim();
+    if (name.isEmpty || command.isEmpty) {
+      showToast(context, 'Name and command are required', icon: Icons.info_outline_rounded, error: true);
+      return;
+    }
+    setState(() => _saving = true);
+    final tags = _tags.text
+        .split(',')
+        .map((tag) => tag.trim().toLowerCase())
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList();
+    final created = await context.read<AppState>().addSnippet(Snippet(
+          id: '',
+          name: name,
+          command: command,
+          description: _description.text.trim(),
+          tags: tags,
+          createdAt: DateTime.now(),
+        ));
+    if (!mounted) return;
+    showToast(context, 'Command added', icon: Icons.check_circle_outline_rounded);
+    Navigator.pop(context, created);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SheetHeader(
+          title: 'New command',
+          subtitle: 'Saved in your snippets',
+          onClose: () => Navigator.pop(context),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  controller: _name,
+                  label: 'Name',
+                  hint: 'Docker status',
+                  autofocus: true,
+                  prefixIcon: Icons.bolt_outlined,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _command,
+                  label: 'Command',
+                  hint: 'docker ps',
+                  monospace: true,
+                  maxLines: 4,
+                  minLines: 2,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _tags,
+                  label: 'Tags',
+                  hint: 'linux, docker, deploy',
+                  helper: 'Separate tags with commas. They become filters.',
+                  prefixIcon: Icons.sell_outlined,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _description,
+                  label: 'Description',
+                  hint: 'Optional',
+                  maxLines: 2,
+                  minLines: 1,
+                ),
+                const SizedBox(height: 18),
+                PrimaryButton(
+                  label: 'Save command',
+                  icon: Icons.check_rounded,
+                  loading: _saving,
+                  onPressed: _saving ? null : _save,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

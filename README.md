@@ -64,6 +64,8 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - allega file via SFTP in `/tmp` con percorso inserito nel prompt
 
 **File, rete e automazione**
+- libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
+- crea un nuovo comando direttamente da Quick commands, senza uscire dal terminale
 - browser SFTP: esplora, anteprima testo e immagini, upload, download, rinomina, cartelle ed eliminazione
 - port forwarding locale (`-L`), remoto (`-R`) e dinamico SOCKS5 (`-D`) con contatori live
 - snippet con `{{host}}`, `{{hostname}}`, `{{username}}`, `{{port}}`, `{{timestamp}}` e `{{env:NAME}}`

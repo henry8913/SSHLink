@@ -95,6 +95,8 @@ void main() {
     await tester.tap(find.text('Snippets').last);
     await _settle(tester);
     expect(find.text('Docker status'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Follow application');
+    await _settle(tester);
     expect(find.text('Follow application log'), findsOneWidget);
 
     await tester.tap(find.text('Sessions').last);
@@ -269,6 +271,42 @@ void main() {
     await _settle(tester);
     await tester.pump(const Duration(milliseconds: 500));
     expect(demo.terminal.buffer.getText(), contains('QUICK-OK'));
+  });
+
+  testWidgets('quick commands filters and inline add', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final demo = harness.sessions.openDemo();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: TerminalScreen(session: demo),
+      ),
+    ));
+    await _settle(tester);
+
+    await tester.tap(find.byTooltip('Quick commands'));
+    await _settle(tester);
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.byTooltip('New command'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('New command'));
+    await _settle(tester);
+    expect(find.text('Saved in your snippets'), findsOneWidget);
+    expect(find.text('Save command'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Inline test');
+    await tester.enterText(find.byType(TextFormField).at(1), 'echo INLINE');
+    await tester.tap(find.text('Save command'));
+    await _settle(tester);
+
+    expect(harness.state.snippets.any((snippet) => snippet.name == 'Inline test'), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('extended keys panel opens from Fn', (tester) async {

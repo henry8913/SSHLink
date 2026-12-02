@@ -77,6 +77,7 @@ class AppSettings {
     this.defaultPort = 22,
     this.lastVersion = '',
     this.hasSeenWelcome = false,
+    this.commandLibraryVersion = 0,
   });
 
   final AppThemeMode themeMode;
@@ -99,6 +100,7 @@ class AppSettings {
   final int defaultPort;
   final String lastVersion;
   final bool hasSeenWelcome;
+  final int commandLibraryVersion;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -121,6 +123,7 @@ class AppSettings {
     int? defaultPort,
     String? lastVersion,
     bool? hasSeenWelcome,
+    int? commandLibraryVersion,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -143,6 +146,7 @@ class AppSettings {
       defaultPort: defaultPort ?? this.defaultPort,
       lastVersion: lastVersion ?? this.lastVersion,
       hasSeenWelcome: hasSeenWelcome ?? this.hasSeenWelcome,
+      commandLibraryVersion: commandLibraryVersion ?? this.commandLibraryVersion,
     );
   }
 
@@ -167,6 +171,7 @@ class AppSettings {
         'defaultPort': defaultPort,
         'lastVersion': lastVersion,
         'hasSeenWelcome': hasSeenWelcome,
+        'commandLibraryVersion': commandLibraryVersion,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -212,6 +217,7 @@ class AppSettings {
       defaultPort: asInt(json['defaultPort'], 22),
       lastVersion: asString(json['lastVersion']),
       hasSeenWelcome: asBool(json['hasSeenWelcome']),
+      commandLibraryVersion: asInt(json['commandLibraryVersion']),
     );
   }
 }

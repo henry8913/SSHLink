@@ -8,6 +8,7 @@ import 'models/forward_rule.dart';
 import 'models/host.dart';
 import 'models/snippet.dart';
 import 'models/ssh_key.dart';
+import 'starter_commands.dart';
 import 'store.dart';
 import 'vault.dart';
 
@@ -343,7 +344,14 @@ class AppState extends ChangeNotifier {
     for (final snippet in _data.snippets) {
       tags.addAll(snippet.tags);
     }
-    final list = tags.toList()..sort();
+    const platformOrder = {'linux': 0, 'macos': 1, 'windows': 2};
+    final list = tags.toList()
+      ..sort((a, b) {
+        final pa = platformOrder[a] ?? 3;
+        final pb = platformOrder[b] ?? 3;
+        if (pa != pb) return pa.compareTo(pb);
+        return a.compareTo(b);
+      });
     return list;
   }
 
@@ -508,6 +516,30 @@ class AppState extends ChangeNotifier {
   // Demo content
   // ---------------------------------------------------------------------------
 
+  /// Adds the bundled command library once per install. Deleting a command
+  /// later does not bring it back.
+  Future<void> ensureCommandLibrary() async {
+    const version = 1;
+    if (_data.settings.commandLibraryVersion >= version) return;
+    final existing = _data.snippets.map((snippet) => snippet.name.toLowerCase()).toSet();
+    final now = DateTime.now();
+    for (final command in starterCommands) {
+      if (existing.contains(command.name.toLowerCase())) continue;
+      _data.snippets.add(Snippet(
+        id: _uuid.v4(),
+        name: command.name,
+        command: command.command,
+        description: command.description,
+        tags: command.tags,
+        favorite: command.favorite,
+        createdAt: now,
+        updatedAt: now,
+      ));
+    }
+    _data.settings = _data.settings.copyWith(commandLibraryVersion: version);
+    _changed();
+  }
+
   Future<void> seedStarterContent() async {
     if (_data.snippets.isEmpty) {
       final now = DateTime.now();
@@ -555,6 +587,7 @@ class AppState extends ChangeNotifier {
       ]);
     }
     _data.settings = _data.settings.copyWith(onboardingComplete: true, hasSeenWelcome: true);
+    await ensureCommandLibrary();
     _changed();
   }
 }

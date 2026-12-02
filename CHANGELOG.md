@@ -4,6 +4,13 @@ All notable changes to SSHLink are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
+- Creazione di un comando direttamente da Quick commands, senza uscire dal terminale
+
 ## [1.0.0] — 2026-12-01
 
 First public release.
