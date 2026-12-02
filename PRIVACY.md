@@ -25,6 +25,16 @@ address. No request is sent to the developer.
 There is no analytics, telemetry, crash reporting, advertising, tracking or cloud
 sync. The app does not collect or share personal data.
 
+## AI command generation (optional)
+
+The AI command generator is **disabled by default**. If you enable it and add your
+own API key, the text you type and the operating system you select are sent to the
+provider you configure (for example an OpenAI-compatible endpoint, OpenRouter or a
+local Ollama instance). The API key is stored in the encrypted vault and sent only
+to that provider. Terminal output, hostnames, IP addresses and SSH keys are not
+sent. This app never runs the generated command automatically. The provider's own
+privacy policy applies to that request.
+
 ## Backups and exports
 
 Backups and private-key exports are created only when you ask for them, and are

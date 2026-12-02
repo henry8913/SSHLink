@@ -10,6 +10,9 @@ All notable changes to SSHLink are documented here. The format follows
 
 - Libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
 - Creazione di un comando direttamente da Quick commands, senza uscire dal terminale
+- Generatore di comandi AI opzionale con API key dell'utente, rischio evidenziato e nessuna esecuzione automatica
+- Import degli host da un file `~/.ssh/config`
+- Decodifica UTF-8 in streaming per output remoto con caratteri multibyte
 
 ### Changed
 

@@ -69,6 +69,12 @@ CHIAVI E SICUREZZA
 • rilevamento automatico di utente, hostname e IP del server
 • vault locale cifrato con AES-256-GCM e chiave nel keychain del dispositivo
 
+AI OPZIONALE
+• genera un comando descrivendo cosa vuoi fare, con la tua API key
+• nessuna esecuzione automatica: il comando si copia, si inserisce o si salva
+• rischio evidenziato per i comandi distruttivi
+• chiave cifrata nel vault, nessun server SSHLink
+
 COMODITÀ
 • snippet con variabili e cronologia comandi ricercabile
 • backup e ripristino JSON, con o senza segreti
@@ -79,6 +85,8 @@ SSHLink non raccoglie dati, non ha pubblicità e non richiede un account. Le uni
 
 **Note per la revisione**
 L'app non richiede credenziali: dalla schermata iniziale tocca "Explore with a demo session" per provare terminale e comandi senza un server. Il permesso Rete locale serve solo per connettersi a host sulla LAN.
+
+L'AI è opzionale e disattivata per default. Se l'utente la abilita, inserisce la propria API key e il prompt viene inviato al provider scelto dall'utente; SSHLink non ha un backend AI e non invia output del terminale, hostname, IP o chiavi.
 
 ## English
 
@@ -117,6 +125,12 @@ KEYS AND SECURITY
 • automatic detection of the server user, hostname and IP
 • encrypted local vault with AES-256-GCM and the key stored in the device keychain
 
+OPTIONAL AI
+• describe a task and generate a command with your own API key
+• nothing runs automatically: copy, insert or save it
+• risk badge for destructive commands
+• key encrypted in the vault, no SSHLink server
+
 CONVENIENCE
 • snippets with variables and searchable command history
 • JSON backup and restore, with or without secrets
@@ -127,3 +141,5 @@ SSHLink collects no data, has no ads and needs no account. The only network conn
 
 **Review notes**
 No credentials are required. From the first screen tap "Explore with a demo session" to try the terminal and commands without a server. The Local Network permission is only used to reach hosts on your LAN.
+
+AI is optional and disabled by default. If enabled, the user supplies their own API key and the prompt is sent to the provider they configure; SSHLink has no AI backend and does not send terminal output, hostnames, IPs or keys.

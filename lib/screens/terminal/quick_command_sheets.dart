@@ -10,6 +10,7 @@ import '../../data/app_state.dart';
 import '../../data/models/snippet.dart';
 import '../../ssh/terminal_session.dart';
 import '../snippets/snippet_editor_screen.dart';
+import 'ai_command_sheet.dart';
 
 String renderSnippetForSession(TerminalSession session, Snippet snippet) {
   return snippet.render(
@@ -182,10 +183,20 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
           title: 'Quick commands',
           subtitle: widget.session.host.displayName,
           onClose: () => Navigator.pop(context),
-          trailing: IconButton(
-            tooltip: 'New command',
-            icon: const Icon(Icons.add_rounded),
-            onPressed: _addSnippet,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Ask AI',
+                icon: const Icon(Icons.auto_awesome_rounded),
+                onPressed: () => showAiCommandSheet(context, widget.session),
+              ),
+              IconButton(
+                tooltip: 'New command',
+                icon: const Icon(Icons.add_rounded),
+                onPressed: _addSnippet,
+              ),
+            ],
           ),
         ),
         Padding(

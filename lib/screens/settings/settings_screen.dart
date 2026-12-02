@@ -11,6 +11,7 @@ import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
 import '../terminal/terminal_screen.dart';
 import 'about_screen.dart';
+import 'ai_settings_screen.dart';
 import 'appearance_screen.dart';
 import 'data_settings_screen.dart';
 import 'terminal_settings_screen.dart';
@@ -155,6 +156,21 @@ class SettingsScreen extends StatelessWidget {
                         divider: false,
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const SectionLabel('AI'),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: AppSelectRow<String>(
+                    title: 'AI commands',
+                    subtitle: settings.aiEnabled
+                        ? '${settings.aiModel} · ${app.aiApiKey == null || app.aiApiKey!.isEmpty ? 'no key' : 'key saved'}'
+                        : 'Optional: generate commands with your own API key',
+                    valueLabel: settings.aiEnabled ? 'On' : 'Off',
+                    icon: Icons.auto_awesome_rounded,
+                    divider: false,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiSettingsScreen())),
                   ),
                 ),
                 const SizedBox(height: 20),

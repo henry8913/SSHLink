@@ -77,8 +77,8 @@ class TerminalSession extends ChangeNotifier {
   SSHSession? _shell;
   SftpService? _sftp;
   ForwardManager? _forwards;
-  StreamSubscription<Uint8List>? _stdoutSub;
-  StreamSubscription<Uint8List>? _stderrSub;
+  StreamSubscription<String>? _stdoutSub;
+  StreamSubscription<String>? _stderrSub;
   bool _closingIntentionally = false;
   String? _cachedPassword;
   final StringBuffer _inputTracker = StringBuffer();
@@ -174,8 +174,18 @@ class TerminalSession extends ChangeNotifier {
         ),
       );
       _shell = shell;
-      _stdoutSub = shell.stdout.listen(_handleRemoteData);
-      _stderrSub = shell.stderr.listen(_handleRemoteData);
+      StreamTransformer<Uint8List, Uint8List> counter() => StreamTransformer<Uint8List, Uint8List>.fromHandlers(
+            handleData: (data, sink) {
+              bytesIn += data.length;
+              sink.add(data);
+            },
+          );
+      _stdoutSub = const Utf8Decoder(allowMalformed: true)
+          .bind(shell.stdout.transform(counter()))
+          .listen(terminal.write);
+      _stderrSub = const Utf8Decoder(allowMalformed: true)
+          .bind(shell.stderr.transform(counter()))
+          .listen(terminal.write);
       unawaited(shell.done.then((_) => _handleRemoteClosed('The remote shell exited.')));
       unawaited(client.done.then((_) => _handleRemoteClosed('Connection closed by the server.')));
 
@@ -379,11 +389,6 @@ class TerminalSession extends ChangeNotifier {
 
   void _handleResize(int width, int height, int pixelWidth, int pixelHeight) {
     _shell?.resizeTerminal(width, height, pixelWidth, pixelHeight);
-  }
-
-  void _handleRemoteData(Uint8List data) {
-    bytesIn += data.length;
-    terminal.write(utf8.decode(data, allowMalformed: true));
   }
 
   void _handleRemoteClosed(String reason) {

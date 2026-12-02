@@ -460,6 +460,19 @@ class AppState extends ChangeNotifier {
   // Settings
   // ---------------------------------------------------------------------------
 
+  String? get aiApiKey => vault.get(SecretKeys.aiApiKey);
+
+  bool get aiConfigured =>
+      _data.settings.aiEnabled &&
+      _data.settings.aiBaseUrl.trim().isNotEmpty &&
+      _data.settings.aiModel.trim().isNotEmpty &&
+      (aiApiKey?.isNotEmpty == true || _data.settings.aiBaseUrl.contains('localhost') || _data.settings.aiBaseUrl.contains('127.0.0.1'));
+
+  Future<void> setAiApiKey(String? key) async {
+    await vault.put(SecretKeys.aiApiKey, key?.trim());
+    _changed();
+  }
+
   Future<void> updateSettings(AppSettings next) async {
     _data.settings = next;
     _changed();

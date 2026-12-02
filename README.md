@@ -36,6 +36,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **File e rete** — SFTP con anteprime e port forwarding locale, remoto e SOCKS5
 - **Sicurezza locale** — vault AES-256-GCM, chiavi nel keychain, known hosts TOFU; nessun account e nessun cloud
 - **Temi che seguono l'app** — 15 palette più System, con risposte OSC per le TUI
+- **AI opzionale** — genera comandi dal linguaggio naturale con la tua API key; nessuna esecuzione automatica
 
 ## Su desktop
 
@@ -55,6 +56,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - scrollback con trascinamento touch o rotellina del mouse/trackpad
 
 **Host, chiavi e sicurezza**
+- import degli host da un file `~/.ssh/config` (HostName, User, Port, IdentityFile)
 - known hosts con trust-on-first-use e avviso bloccante se la chiave cambia
 - generazione Ed25519, import di chiavi OpenSSH/RSA/EC, export della chiave privata su file o negli appunti
 - rilevamento del server con `whoami`, `hostname`, `hostname -I` e `ifconfig.me` opzionale
@@ -62,6 +64,12 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - vault AES-256-GCM con chiave nel keychain o fallback `0600`
 - backup e ripristino JSON, con o senza segreti
 - allega file via SFTP in `/tmp` con percorso inserito nel prompt
+
+**AI opzionale**
+- generazione di comandi con un endpoint OpenAI-compatible, OpenRouter o Ollama
+- API key cifrata nel vault e nessun server SSHLink
+- rischio evidenziato, comando da copiare, inserire o salvare come snippet
+- nessuna esecuzione automatica e nessun output del terminale inviato al provider
 
 **File, rete e automazione**
 - libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
@@ -225,13 +233,16 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
   un avviso bloccante e non viene mai accettata in silenzio.
 - Non esistono account, telemetria, sincronizzazione cloud o log remoti. L'unico traffico
   di rete è verso i server SSH che configuri, più l'eventuale smoke test manuale.
+- L'AI è disattivata per default. Se la abiliti, solo il testo della richiesta e il sistema
+  operativo scelto vengono inviati al provider configurato; chiave e prompt non passano
+  da server SSHLink.
 
 ## Stato dei test
 
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 24 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 30 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

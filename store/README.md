@@ -85,7 +85,7 @@ Copy for both stores is in [`listing.md`](listing.md). Assets:
 
 ## App Store Connect
 
-- [ ] **App Privacy**: Data Not Collected
+- [ ] **App Privacy**: Data Not Collected (AI is optional and user-directed; review the third-party provider disclosure)
 - [ ] **Age rating**: 4+ (developer tool, no objectionable content)
 - [ ] **Export compliance**: SSHLink uses encryption for SSH. Answer the
       encryption question truthfully and file the required annual
@@ -100,7 +100,7 @@ Copy for both stores is in [`listing.md`](listing.md). Assets:
 
 ## Google Play Console
 
-- [ ] **Data safety**: no data collected or shared, no tracking, no ads
+- [ ] **Data safety**: no data collected or shared by the developer, no tracking, no ads; AI prompts are optional and go only to the user's provider
 - [ ] **Content rating** questionnaire
 - [ ] **Target audience**: 13+ / developer tool, not designed for children
 - [ ] **Ads**: no

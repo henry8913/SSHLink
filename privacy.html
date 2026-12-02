@@ -59,6 +59,16 @@
   (with <code>api.ipify.org</code> as fallback) <em>on the remote server</em> to read
   that server's public address. No request is sent to the developer.</p>
 
+  <h2>AI command generation (optional)</h2>
+  <p>The AI command generator is <strong>disabled by default</strong>. If you enable
+  it and add your own API key, the text you type and the operating system you
+  select are sent to the provider you configure (for example an
+  OpenAI-compatible endpoint, OpenRouter or a local Ollama instance). The API key
+  is stored in the encrypted vault and sent only to that provider. Terminal
+  output, hostnames, IP addresses and SSH keys are not sent. The generated
+  command is never executed automatically. The provider's own privacy policy
+  applies to that request.</p>
+
   <h2>Backups and exports</h2>
   <p>Backups and private-key exports are created only when you ask for them and
   are written to the location you choose. You are responsible for protecting
@@ -98,6 +108,15 @@
   public IP” è attiva, esegue <code>curl ifconfig.me</code> (con
   <code>api.ipify.org</code> come fallback) <em>sul server remoto</em>. Nessuna
   richiesta viene inviata allo sviluppatore.</p>
+
+  <h2>Generazione comandi AI (opzionale)</h2>
+  <p>Il generatore AI è <strong>disattivato per default</strong>. Se lo abiliti e
+  inserisci la tua API key, il testo che scrivi e il sistema operativo selezionato
+  vengono inviati al provider che configuri (ad esempio un endpoint
+  OpenAI-compatible, OpenRouter o un'istanza Ollama locale). La chiave è nel vault
+  cifrato e viene inviata solo a quel provider. Output del terminale, hostname,
+  indirizzi IP e chiavi SSH non vengono inviati. Il comando generato non viene mai
+  eseguito automaticamente. Si applica l'informativa del provider scelto.</p>
 
   <h2>Backup ed export</h2>
   <p>Backup ed export delle chiavi vengono creati solo su tua richiesta, nella

@@ -11,6 +11,8 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
+import '../../data/models/host.dart';
+import '../../ssh/ssh_config_parser.dart';
 
 class DataSettingsScreen extends StatefulWidget {
   const DataSettingsScreen({super.key});
@@ -65,6 +67,143 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       if (mounted) showToast(context, 'Export failed: $error', icon: Icons.error_outline_rounded, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importSshConfig() async {
+    final files = await FilePicker.pickFiles();
+    if (files.isEmpty) return;
+    try {
+      final content = utf8.decode(await files.first.readAsBytes(), allowMalformed: true);
+      final parsed = parseSshConfig(content);
+      if (!mounted) return;
+      if (parsed.isEmpty) {
+        showToast(context, 'No hosts found in this SSH config', icon: Icons.info_outline_rounded, error: true);
+        return;
+      }
+      final confirmed = await showAppSheet<bool>(
+        context,
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SheetHeader(
+              title: 'Import SSH config',
+              subtitle: '${parsed.length} host${parsed.length == 1 ? '' : 's'} found',
+              onClose: () => Navigator.pop(sheetContext),
+            ),
+            Flexible(
+              child: ListView.separated(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                itemCount: parsed.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 6),
+                itemBuilder: (context, index) {
+                  final host = parsed[index];
+                  return AppCard(
+                    padding: const EdgeInsets.all(10),
+                    radius: 14,
+                    shadow: false,
+                    border: true,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.dns_outlined, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(host.alias, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13)),
+                              Text(
+                                host.connectionLine,
+                                style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10, color: sheetContext.colors.secondaryText),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 6, 20, 4),
+              child: InfoBanner(
+                text: 'IdentityFile non viene importato: aggiungi le chiavi dal Keychain. Host duplicati vengono saltati.',
+                icon: Icons.info_outline_rounded,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'Cancel',
+                      height: 46,
+                      onPressed: () => Navigator.pop(sheetContext, false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'Import',
+                      icon: Icons.download_rounded,
+                      height: 46,
+                      onPressed: () => Navigator.pop(sheetContext, true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final app = context.read<AppState>();
+      HostGroup? group;
+      for (final item in app.groups) {
+        if (item.name.toLowerCase() == 'imported') {
+          group = item;
+          break;
+        }
+      }
+      group ??= await app.addGroup(HostGroup(
+        id: '',
+        name: 'Imported',
+        colorIndex: app.groups.length % hostColorCount,
+      ));
+      var added = 0;
+      var skipped = 0;
+      for (final host in parsed) {
+        final exists = app.hosts.any(
+          (item) => item.address == host.hostName && item.port == host.port && item.username == host.user,
+        );
+        if (exists) {
+          skipped++;
+          continue;
+        }
+        await app.addHost(Host(
+          id: '',
+          label: host.alias,
+          address: host.hostName,
+          port: host.port,
+          username: host.user,
+          groupId: group.id,
+          tags: const ['imported'],
+          notes: host.identityFile.isEmpty ? '' : 'IdentityFile: ${host.identityFile}',
+        ));
+        added++;
+      }
+      if (mounted) {
+        showToast(
+          context,
+          added == 0 ? 'No new hosts: all $skipped already exist' : 'Imported $added host${added == 1 ? '' : 's'}${skipped > 0 ? ' · $skipped skipped' : ''}',
+          icon: Icons.check_circle_outline_rounded,
+        );
+      }
+    } catch (error) {
+      if (mounted) showToast(context, 'Could not import the file: $error', icon: Icons.error_outline_rounded, error: true);
     }
   }
 
@@ -238,6 +377,27 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
                             label: 'Choose backup file',
                             icon: Icons.upload_file_rounded,
                             onPressed: _busy ? null : _import,
+                            height: 46,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const SectionLabel('Import'),
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Import hosts, users and ports from an OpenSSH config file. Keys are not copied: add them from the Keychain.',
+                            style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, height: 1.5, color: c.secondaryText),
+                          ),
+                          const SizedBox(height: 14),
+                          SecondaryButton(
+                            label: 'Choose SSH config',
+                            icon: Icons.upload_file_rounded,
+                            onPressed: _busy ? null : _importSshConfig,
                             height: 46,
                           ),
                         ],

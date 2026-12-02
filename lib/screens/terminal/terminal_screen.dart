@@ -22,6 +22,7 @@ import '../forwards/forwards_screen.dart';
 import '../hosts/connection_info_sheet.dart';
 import '../hosts/host_editor_screen.dart';
 import '../sftp/sftp_screen.dart';
+import 'ai_command_sheet.dart';
 import 'extended_keys_sheet.dart';
 import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
@@ -281,6 +282,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
           subtitle: 'Snippets, history and one-tap commands',
           icon: Icons.data_object_rounded,
           onTap: () => showQuickCommands(context, session),
+        ),
+        ActionSheetItem(
+          label: 'Ask AI',
+          subtitle: 'Describe a task and insert the generated command',
+          icon: Icons.auto_awesome_rounded,
+          onTap: () => showAiCommandSheet(context, session),
         ),
         ActionSheetItem(
           label: 'Session tools',

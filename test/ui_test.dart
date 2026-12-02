@@ -19,6 +19,7 @@ import 'package:sshlink/screens/settings/data_settings_screen.dart';
 import 'package:sshlink/screens/settings/about_screen.dart';
 import 'package:sshlink/screens/settings/appearance_screen.dart';
 import 'package:sshlink/screens/settings/terminal_settings_screen.dart';
+import 'package:sshlink/screens/settings/ai_settings_screen.dart';
 import 'package:sshlink/screens/hosts/host_editor_screen.dart';
 import 'package:sshlink/screens/hosts/connection_info_sheet.dart';
 import 'package:sshlink/screens/snippets/snippet_editor_screen.dart';
@@ -522,6 +523,27 @@ void main() {
     expect(find.text('ssh deploy@10.0.0.42 -p 2222'), findsOneWidget);
     expect(find.textContaining('SSH key'), findsOneWidget);
     expect(find.textContaining('ssh-ed25519'), findsWidgets);
+  });
+
+  testWidgets('AI settings explain the optional provider configuration', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: const AiSettingsScreen(),
+      ),
+    ));
+    await _settle(tester);
+    expect(find.text('AI commands'), findsWidgets);
+    expect(find.text('Base URL'), findsOneWidget);
+    expect(find.text('API key'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('desktop: sidebar navigation and no layout overflow', (tester) async {

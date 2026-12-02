@@ -16,6 +16,7 @@ Android, macOS, Windows e Linux.
 - Rilevamento di utente, hostname e IP del server
 - Snippet, cronologia ricercabile e comandi rapidi
 - Vault locale AES-256-GCM, nessun account e nessun cloud
+- Generatore di comandi AI opzionale con API key dell'utente, rischio evidenziato e nessuna esecuzione automatica
 - Demo sandbox utilizzabile senza un server
 
 ## Download

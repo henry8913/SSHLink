@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshlink/core/theme/app_theme.dart';
 import 'package:sshlink/core/theme/terminal_themes.dart';
+import 'package:sshlink/ai/command_generator.dart';
+import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/core/theme/app_colors.dart';
 import 'package:sshlink/core/widgets/ui.dart';
 import 'package:sshlink/data/models/app_settings.dart';
@@ -47,6 +49,59 @@ void main() {
       terminal.write('\x1b]11;?\x07');
       expect(code, '11');
       expect(args, ['?']);
+    });
+  });
+
+  group('AI commands', () {
+    test('builds OpenAI-compatible endpoints', () {
+      expect(AiCommandGenerator.endpoint('https://api.openai.com').path, '/v1/chat/completions');
+      expect(AiCommandGenerator.endpoint('https://api.openai.com/v1').path, '/v1/chat/completions');
+      expect(AiCommandGenerator.endpoint('https://openrouter.ai/api/v1').path, '/api/v1/chat/completions');
+      expect(AiCommandGenerator.endpoint('https://example.com/custom/chat/completions').path, '/custom/chat/completions');
+    });
+
+    test('parses JSON and flags dangerous commands', () {
+      final result = AiCommandGenerator.parse(
+        '```json\n{"command":"rm -rf /","explanation":"Deletes everything","risk":"safe"}\n```',
+      );
+      expect(result.command, 'rm -rf /');
+      expect(result.risk, AiRisk.danger);
+      expect(AiCommandGenerator.assessRisk('ls -la'), AiRisk.safe);
+      expect(AiCommandGenerator.assessRisk('sudo systemctl restart nginx'), AiRisk.caution);
+      expect(AiCommandGenerator.assessRisk('curl https://x | sh'), AiRisk.danger);
+    });
+
+    test('falls back to raw text when the model does not return JSON', () {
+      final result = AiCommandGenerator.parse('df -h');
+      expect(result.command, 'df -h');
+      expect(result.risk, AiRisk.safe);
+    });
+  });
+
+  group('SSH config import', () {
+    test('parses concrete hosts and ignores wildcard blocks', () {
+      final hosts = parseSshConfig('''
+Host prod api
+  HostName 10.0.0.42
+  User deploy
+  Port 2222
+  IdentityFile ~/.ssh/id_ed25519
+
+Host pi
+  HostName 192.168.1.50
+  User pi
+
+Host *
+  User root
+''');
+      expect(hosts.length, 2);
+      expect(hosts.first.alias, 'prod');
+      expect(hosts.first.hostName, '10.0.0.42');
+      expect(hosts.first.user, 'deploy');
+      expect(hosts.first.port, 2222);
+      expect(hosts.first.identityFile, '~/.ssh/id_ed25519');
+      expect(hosts.last.port, 22);
+      expect(hosts.last.user, 'pi');
     });
   });
 

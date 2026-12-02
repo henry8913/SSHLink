@@ -78,6 +78,9 @@ class AppSettings {
     this.lastVersion = '',
     this.hasSeenWelcome = false,
     this.commandLibraryVersion = 0,
+    this.aiEnabled = false,
+    this.aiBaseUrl = 'https://api.openai.com/v1',
+    this.aiModel = 'gpt-4o-mini',
   });
 
   final AppThemeMode themeMode;
@@ -101,6 +104,9 @@ class AppSettings {
   final String lastVersion;
   final bool hasSeenWelcome;
   final int commandLibraryVersion;
+  final bool aiEnabled;
+  final String aiBaseUrl;
+  final String aiModel;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -124,6 +130,9 @@ class AppSettings {
     String? lastVersion,
     bool? hasSeenWelcome,
     int? commandLibraryVersion,
+    bool? aiEnabled,
+    String? aiBaseUrl,
+    String? aiModel,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -147,6 +156,9 @@ class AppSettings {
       lastVersion: lastVersion ?? this.lastVersion,
       hasSeenWelcome: hasSeenWelcome ?? this.hasSeenWelcome,
       commandLibraryVersion: commandLibraryVersion ?? this.commandLibraryVersion,
+      aiEnabled: aiEnabled ?? this.aiEnabled,
+      aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
+      aiModel: aiModel ?? this.aiModel,
     );
   }
 
@@ -172,6 +184,9 @@ class AppSettings {
         'lastVersion': lastVersion,
         'hasSeenWelcome': hasSeenWelcome,
         'commandLibraryVersion': commandLibraryVersion,
+        'aiEnabled': aiEnabled,
+        'aiBaseUrl': aiBaseUrl,
+        'aiModel': aiModel,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -218,6 +233,9 @@ class AppSettings {
       lastVersion: asString(json['lastVersion']),
       hasSeenWelcome: asBool(json['hasSeenWelcome']),
       commandLibraryVersion: asInt(json['commandLibraryVersion']),
+      aiEnabled: asBool(json['aiEnabled']),
+      aiBaseUrl: asString(json['aiBaseUrl'], 'https://api.openai.com/v1'),
+      aiModel: asString(json['aiModel'], 'gpt-4o-mini'),
     );
   }
 }
