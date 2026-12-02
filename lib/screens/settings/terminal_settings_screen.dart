@@ -238,6 +238,19 @@ class TerminalSettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    const SectionLabel('Sessions'),
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: AppSwitchRow(
+                        title: 'Reconnect on return',
+                        subtitle: 'Restore dropped SSH sessions when you come back to the app',
+                        value: settings.autoReconnect,
+                        onChanged: (value) => app.updateSettings(settings.copyWith(autoReconnect: value)),
+                        icon: Icons.refresh_rounded,
+                        divider: false,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     const SectionLabel('History'),
                     AppCard(
                       padding: const EdgeInsets.all(16),

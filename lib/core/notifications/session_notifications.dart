@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -36,11 +38,26 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
         _show();
       case AppLifecycleState.resumed:
         NotificationService.clearSession();
+        _reconnect();
       case AppLifecycleState.detached:
         NotificationService.clearSession();
       case AppLifecycleState.inactive:
         break;
     }
+  }
+
+  void _reconnect() {
+    final settings = context.read<AppState>().settings;
+    if (!settings.autoReconnect) return;
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      final manager = context.read<SessionManager>();
+      for (final session in manager.sessions) {
+        if (session.canReconnect) {
+          unawaited(manager.reconnect(session.id));
+        }
+      }
+    });
   }
 
   Future<void> _show() async {

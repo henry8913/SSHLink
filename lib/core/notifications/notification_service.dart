@@ -96,7 +96,7 @@ class NotificationService {
     );
     await _plugin.show(
       id: _sessionId,
-      title: 'SSHLink session active',
+      title: 'SSHLink session open',
       body: label,
       notificationDetails: details,
     );
