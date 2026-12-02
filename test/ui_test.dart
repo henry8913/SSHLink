@@ -297,12 +297,11 @@ void main() {
 
     await tester.tap(find.byTooltip('New command'));
     await _settle(tester);
-    expect(find.text('Saved in your snippets'), findsOneWidget);
-    expect(find.text('Save command'), findsOneWidget);
+    expect(find.text('New snippet'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Inline test');
-    await tester.enterText(find.byType(TextFormField).at(1), 'echo INLINE');
-    await tester.tap(find.text('Save command'));
+    await tester.enterText(find.byType(TextFormField).at(2), 'echo INLINE');
+    await tester.tap(find.text('Save').first);
     await _settle(tester);
 
     expect(harness.state.snippets.any((snippet) => snippet.name == 'Inline test'), isTrue);

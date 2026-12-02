@@ -70,16 +70,18 @@ class _SnippetEditorScreenState extends State<SnippetEditorScreen> {
     final app = context.read<AppState>();
     final tags = _tags.text.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toSet().toList();
     try {
+      Snippet? saved;
       if (_isEditing) {
-        await app.updateSnippet(widget.snippet!.copyWith(
+        saved = widget.snippet!.copyWith(
           name: _name.text.trim(),
           command: _command.text,
           description: _description.text.trim(),
           tags: tags,
           favorite: _favorite,
-        ));
+        );
+        await app.updateSnippet(saved);
       } else {
-        await app.addSnippet(Snippet(
+        saved = await app.addSnippet(Snippet(
           id: '',
           name: _name.text.trim(),
           command: _command.text,
@@ -89,7 +91,7 @@ class _SnippetEditorScreenState extends State<SnippetEditorScreen> {
           createdAt: DateTime.now(),
         ));
       }
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(saved);
     } catch (error) {
       if (mounted) {
         setState(() => _saving = false);

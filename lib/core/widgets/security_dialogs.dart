@@ -128,6 +128,7 @@ Future<String?> showPasswordDialog(BuildContext context, PasswordPromptData data
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) => AlertDialog(
         backgroundColor: c.surface,
+        scrollable: true,
         icon: Container(
           width: 54,
           height: 54,

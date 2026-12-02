@@ -297,6 +297,7 @@ Future<String?> showInputDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: c.surface,
+      scrollable: true,
       title: Text(title, textAlign: TextAlign.center),
       content: Column(
         mainAxisSize: MainAxisSize.min,

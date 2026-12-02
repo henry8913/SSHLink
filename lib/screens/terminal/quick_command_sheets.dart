@@ -93,9 +93,8 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
   }
 
   Future<void> _addSnippet() async {
-    final created = await showAppSheet<Snippet>(
-      context,
-      builder: (_) => const _QuickSnippetForm(),
+    final created = await Navigator.of(context).push<Snippet>(
+      MaterialPageRoute(builder: (_) => const SnippetEditorScreen()),
     );
     if (created == null || !mounted) return;
     setState(() {
@@ -430,120 +429,5 @@ class _QuickCommandsSheetState extends State<_QuickCommandsSheet> {
     if (diff.inHours < 1) return '${diff.inMinutes}m ago';
     if (diff.inDays < 1) return '${diff.inHours}h ago';
     return '${diff.inDays}d ago';
-  }
-}
-
-class _QuickSnippetForm extends StatefulWidget {
-  const _QuickSnippetForm();
-
-  @override
-  State<_QuickSnippetForm> createState() => _QuickSnippetFormState();
-}
-
-class _QuickSnippetFormState extends State<_QuickSnippetForm> {
-  final _name = TextEditingController();
-  final _command = TextEditingController();
-  final _tags = TextEditingController();
-  final _description = TextEditingController();
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _command.dispose();
-    _tags.dispose();
-    _description.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    final command = _command.text.trim();
-    if (name.isEmpty || command.isEmpty) {
-      showToast(context, 'Name and command are required', icon: Icons.info_outline_rounded, error: true);
-      return;
-    }
-    setState(() => _saving = true);
-    final tags = _tags.text
-        .split(',')
-        .map((tag) => tag.trim().toLowerCase())
-        .where((tag) => tag.isNotEmpty)
-        .toSet()
-        .toList();
-    final created = await context.read<AppState>().addSnippet(Snippet(
-          id: '',
-          name: name,
-          command: command,
-          description: _description.text.trim(),
-          tags: tags,
-          createdAt: DateTime.now(),
-        ));
-    if (!mounted) return;
-    showToast(context, 'Command added', icon: Icons.check_circle_outline_rounded);
-    Navigator.pop(context, created);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SheetHeader(
-          title: 'New command',
-          subtitle: 'Saved in your snippets',
-          onClose: () => Navigator.pop(context),
-        ),
-        Flexible(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppTextField(
-                  controller: _name,
-                  label: 'Name',
-                  hint: 'Docker status',
-                  autofocus: true,
-                  prefixIcon: Icons.bolt_outlined,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: _command,
-                  label: 'Command',
-                  hint: 'docker ps',
-                  monospace: true,
-                  maxLines: 4,
-                  minLines: 2,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: _tags,
-                  label: 'Tags',
-                  hint: 'linux, docker, deploy',
-                  helper: 'Separate tags with commas. They become filters.',
-                  prefixIcon: Icons.sell_outlined,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
-                  controller: _description,
-                  label: 'Description',
-                  hint: 'Optional',
-                  maxLines: 2,
-                  minLines: 1,
-                ),
-                const SizedBox(height: 18),
-                PrimaryButton(
-                  label: 'Save command',
-                  icon: Icons.check_rounded,
-                  loading: _saving,
-                  onPressed: _saving ? null : _save,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
