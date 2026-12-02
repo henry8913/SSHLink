@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
   bool _keyBarVisible = true;
   Timer? _ticker;
 
+  // Fallback for full-screen TUIs (htop, ...) that do not enable
+  // mouse capture: translate touch drags and wheel events into PageUp/PageDown.
+  static const double _tuiPageStep = 56;
+  double _tuiDrag = 0;
+  double _tuiWheel = 0;
+  int _tuiPointers = 0;
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +71,41 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _terminalScroll.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _onTuiPointerDown(PointerDownEvent event) {
+    _tuiPointers++;
+    _tuiDrag = 0;
+    _tuiWheel = 0;
+  }
+
+  void _onTuiPointerUp(PointerEvent event) {
+    if (_tuiPointers > 0) _tuiPointers--;
+    _tuiDrag = 0;
+  }
+
+  void _onTuiPointerMove(PointerMoveEvent event) {
+    if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
+    final terminal = _session.terminal;
+    if (!terminal.isUsingAltBuffer || terminal.mouseMode != MouseMode.none) return;
+    _tuiDrag += event.delta.dy;
+    while (_tuiDrag.abs() >= _tuiPageStep) {
+      final scrollDown = _tuiDrag < 0;
+      _session.sendKeyBarKey(scrollDown ? 'pgdn' : 'pgup');
+      _tuiDrag += scrollDown ? _tuiPageStep : -_tuiPageStep;
+    }
+  }
+
+  void _onTuiPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final terminal = _session.terminal;
+    if (!terminal.isUsingAltBuffer || terminal.mouseMode != MouseMode.none) return;
+    _tuiWheel += event.scrollDelta.dy;
+    while (_tuiWheel.abs() >= _tuiPageStep) {
+      final scrollDown = _tuiWheel > 0;
+      _session.sendKeyBarKey(scrollDown ? 'pgdn' : 'pgup');
+      _tuiWheel += scrollDown ? -_tuiPageStep : _tuiPageStep;
+    }
   }
 
   void _switchTo(TerminalSession session) {
@@ -545,28 +588,37 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: TerminalView(
-                          session.terminal,
-                          controller: session.terminalController,
-                          scrollController: _terminalScroll,
-                          theme: theme,
-                          focusNode: _focusNode,
-                          autofocus: true,
-                          deleteDetection: true,
-                          cursorType: switch (settings.cursorStyle) {
-                            CursorStyle.block => TerminalCursorType.block,
-                            CursorStyle.underline => TerminalCursorType.underline,
-                            CursorStyle.bar => TerminalCursorType.verticalBar,
-                          },
-                          textStyle: TerminalStyle(
-                            fontFamily: AppTheme.monoFamily,
-                            fontSize: session.fontSize,
-                            height: settings.terminalLineHeight,
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: _onTuiPointerDown,
+                          onPointerUp: _onTuiPointerUp,
+                          onPointerCancel: _onTuiPointerUp,
+                          onPointerMove: _onTuiPointerMove,
+                          onPointerSignal: _onTuiPointerSignal,
+                          child: TerminalView(
+                            session.terminal,
+                            controller: session.terminalController,
+                            scrollController: _terminalScroll,
+                            theme: theme,
+                            focusNode: _focusNode,
+                            autofocus: true,
+                            deleteDetection: true,
+                            simulateScroll: false,
+                            cursorType: switch (settings.cursorStyle) {
+                              CursorStyle.block => TerminalCursorType.block,
+                              CursorStyle.underline => TerminalCursorType.underline,
+                              CursorStyle.bar => TerminalCursorType.verticalBar,
+                            },
+                            textStyle: TerminalStyle(
+                              fontFamily: AppTheme.monoFamily,
+                              fontSize: session.fontSize,
+                              height: settings.terminalLineHeight,
+                            ),
+                            padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                            keyboardType: TextInputType.visiblePassword,
+                            keyboardAppearance: palette.isLight ? Brightness.light : Brightness.dark,
+                            backgroundOpacity: 1,
                           ),
-                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-                          keyboardType: TextInputType.visiblePassword,
-                          keyboardAppearance: palette.isLight ? Brightness.light : Brightness.dark,
-                          backgroundOpacity: 1,
                         ),
                       ),
                       if (!connected)
