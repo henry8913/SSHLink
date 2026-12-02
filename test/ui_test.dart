@@ -153,9 +153,10 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await _settle(tester);
     expect(find.text('Local vault'), findsWidgets);
-    expect(find.text('APPEARANCE'), findsOneWidget);
-    expect(find.text('TERMINAL'), findsOneWidget);
+    expect(find.text('SECURITY'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('Theme'), 220, scrollable: find.byType(Scrollable).first);
+    expect(find.text('APPEARANCE'), findsOneWidget);
     await tester.tap(find.text('Theme'));
     await _settle(tester);
     expect(find.text('ACCENT'), findsOneWidget);
@@ -163,8 +164,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
     await _settle(tester);
 
-    await tester.ensureVisible(find.text('Terminal theme'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.scrollUntilVisible(find.text('Terminal theme'), 220, scrollable: find.byType(Scrollable).first);
+    await _settle(tester);
     await tester.tap(find.text('Terminal theme'));
     await _settle(tester);
     expect(find.text('THEME'), findsOneWidget);

@@ -98,6 +98,66 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
+                const SectionLabel('Security'),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: Column(
+                    children: [
+                      AppSelectRow<String>(
+                        title: 'Keychain',
+                        subtitle: '${app.keys.length} keys · ${app.knownHosts.length} known hosts',
+                        valueLabel: 'Manage',
+                        icon: Icons.key_rounded,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeychainScreen())),
+                      ),
+                      AppSelectRow<String>(
+                        title: 'Command history',
+                        subtitle: settings.historyEnabled ? 'Keeping the last ${settings.historyLimit} commands' : 'Disabled',
+                        valueLabel: settings.historyEnabled ? 'On' : 'Off',
+                        icon: Icons.history_rounded,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TerminalSettingsScreen())),
+                      ),
+                      AppSelectRow<String>(
+                        title: 'App lock',
+                        subtitle: settings.appLockEnabled
+                            ? 'Face ID/Touch ID or app PIN · ${settings.appLockTimeoutSeconds == 0 ? 'immediate' : 'after ${settings.appLockTimeoutSeconds ~/ 60} min'}'
+                            : 'Require Face ID/Touch ID or a PIN to open',
+                        valueLabel: settings.appLockEnabled ? 'On' : 'Off',
+                        icon: Icons.lock_rounded,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppLockSettingsScreen())),
+                      ),
+                      AppSwitchRow(
+                        title: 'Session notifications',
+                        subtitle: 'Show a notification when SSH sessions are open in the background',
+                        value: settings.sessionNotifications,
+                        onChanged: (value) async {
+                          if (value) {
+                            final granted = await NotificationService.requestPermissions();
+                            if (!granted) {
+                              if (context.mounted) {
+                                showToast(context, 'Notifications are disabled in system settings', icon: Icons.notifications_off_outlined, error: true);
+                              }
+                              return;
+                            }
+                          }
+                          if (context.mounted) {
+                            await context.read<AppState>().updateSettings(settings.copyWith(sessionNotifications: value));
+                          }
+                        },
+                        icon: Icons.notifications_active_outlined,
+                      ),
+                      AppSwitchRow(
+                        title: 'Confirm before closing a tab',
+                        subtitle: 'Avoid dropping a session by accident',
+                        value: settings.confirmOnClose,
+                        onChanged: (value) => app.updateSettings(settings.copyWith(confirmOnClose: value)),
+                        icon: Icons.tab_unselected_rounded,
+                        divider: false,
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 22),
                 const SectionLabel('Appearance'),
                 AppCard(
@@ -173,66 +233,6 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.auto_awesome_rounded,
                     divider: false,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiSettingsScreen())),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const SectionLabel('Security'),
-                AppCard(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: Column(
-                    children: [
-                      AppSelectRow<String>(
-                        title: 'Keychain',
-                        subtitle: '${app.keys.length} keys · ${app.knownHosts.length} known hosts',
-                        valueLabel: 'Manage',
-                        icon: Icons.key_rounded,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeychainScreen())),
-                      ),
-                      AppSelectRow<String>(
-                        title: 'Command history',
-                        subtitle: settings.historyEnabled ? 'Keeping the last ${settings.historyLimit} commands' : 'Disabled',
-                        valueLabel: settings.historyEnabled ? 'On' : 'Off',
-                        icon: Icons.history_rounded,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TerminalSettingsScreen())),
-                      ),
-                      AppSelectRow<String>(
-                        title: 'App lock',
-                        subtitle: settings.appLockEnabled
-                            ? 'Face ID/Touch ID or app PIN · ${settings.appLockTimeoutSeconds == 0 ? 'immediate' : 'after ${settings.appLockTimeoutSeconds ~/ 60} min'}'
-                            : 'Require Face ID/Touch ID or a PIN to open',
-                        valueLabel: settings.appLockEnabled ? 'On' : 'Off',
-                        icon: Icons.lock_rounded,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppLockSettingsScreen())),
-                      ),
-                      AppSwitchRow(
-                        title: 'Session notifications',
-                        subtitle: 'Show a notification when SSH sessions are open in the background',
-                        value: settings.sessionNotifications,
-                        onChanged: (value) async {
-                          if (value) {
-                            final granted = await NotificationService.requestPermissions();
-                            if (!granted) {
-                              if (context.mounted) {
-                                showToast(context, 'Notifications are disabled in system settings', icon: Icons.notifications_off_outlined, error: true);
-                              }
-                              return;
-                            }
-                          }
-                          if (context.mounted) {
-                            await context.read<AppState>().updateSettings(settings.copyWith(sessionNotifications: value));
-                          }
-                        },
-                        icon: Icons.notifications_active_outlined,
-                      ),
-                      AppSwitchRow(
-                        title: 'Confirm before closing a tab',
-                        subtitle: 'Avoid dropping a session by accident',
-                        value: settings.confirmOnClose,
-                        onChanged: (value) => app.updateSettings(settings.copyWith(confirmOnClose: value)),
-                        icon: Icons.tab_unselected_rounded,
-                        divider: false,
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 20),

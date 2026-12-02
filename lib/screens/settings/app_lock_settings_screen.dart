@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -99,6 +100,32 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
     if (mounted) showToast(context, 'PIN updated', icon: Icons.check_circle_outline_rounded);
   }
 
+  Future<void> _testBiometrics() async {
+    try {
+      final auth = LocalAuthentication();
+      final supported = await auth.isDeviceSupported();
+      if (!supported) {
+        if (mounted) showToast(context, 'Face ID or device authentication is not available. The PIN still works.', icon: Icons.info_outline_rounded);
+        return;
+      }
+      final ok = await auth.authenticate(
+        localizedReason: 'Test Face ID for SSHLink',
+        biometricOnly: false,
+        persistAcrossBackgrounding: true,
+      );
+      if (mounted) {
+        showToast(
+          context,
+          ok ? 'Authentication successful' : 'Authentication cancelled',
+          icon: ok ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+          error: !ok,
+        );
+      }
+    } catch (error) {
+      if (mounted) showToast(context, 'Authentication unavailable: $error', icon: Icons.error_outline_rounded, error: true);
+    }
+  }
+
   Future<void> _chooseTimeout() async {
     final app = context.read<AppState>();
     final value = await showOptionSheet<int>(
@@ -174,9 +201,18 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
                         ],
                       ),
                     ),
+                    if (enabled) ...[
+                      const SizedBox(height: 14),
+                      SecondaryButton(
+                        label: 'Test Face ID / Touch ID',
+                        icon: Icons.fingerprint_rounded,
+                        height: 46,
+                        onPressed: _testBiometrics,
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     const InfoBanner(
-                      text: 'SSHLink tries Face ID or Touch ID first, then the device passcode. The app PIN is the fallback on devices without biometrics.',
+                      text: 'SSHLink tries Face ID or Touch ID first, then the device passcode. The app PIN is the fallback. To see the lock screen, close and reopen SSHLink or send it to the background.',
                       icon: Icons.fingerprint_rounded,
                     ),
                     const SizedBox(height: 10),
