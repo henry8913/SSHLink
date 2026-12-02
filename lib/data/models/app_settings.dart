@@ -85,6 +85,7 @@ class AppSettings {
     this.appLockEnabled = false,
     this.appLockTimeoutSeconds = 0,
     this.sessionNotifications = false,
+    this.persistWithTmux = false,
   });
 
   final AppThemeMode themeMode;
@@ -115,6 +116,7 @@ class AppSettings {
   final bool appLockEnabled;
   final int appLockTimeoutSeconds;
   final bool sessionNotifications;
+  final bool persistWithTmux;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -145,6 +147,7 @@ class AppSettings {
     bool? appLockEnabled,
     int? appLockTimeoutSeconds,
     bool? sessionNotifications,
+    bool? persistWithTmux,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -175,6 +178,7 @@ class AppSettings {
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
       appLockTimeoutSeconds: appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
       sessionNotifications: sessionNotifications ?? this.sessionNotifications,
+      persistWithTmux: persistWithTmux ?? this.persistWithTmux,
     );
   }
 
@@ -207,6 +211,7 @@ class AppSettings {
         'appLockEnabled': appLockEnabled,
         'appLockTimeoutSeconds': appLockTimeoutSeconds,
         'sessionNotifications': sessionNotifications,
+        'persistWithTmux': persistWithTmux,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -260,6 +265,7 @@ class AppSettings {
       appLockEnabled: asBool(json['appLockEnabled']),
       appLockTimeoutSeconds: asInt(json['appLockTimeoutSeconds']),
       sessionNotifications: asBool(json['sessionNotifications']),
+      persistWithTmux: asBool(json['persistWithTmux']),
     );
   }
 }

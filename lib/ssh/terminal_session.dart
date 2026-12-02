@@ -265,6 +265,9 @@ class TerminalSession extends ChangeNotifier {
     if (startup.isNotEmpty) {
       commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
     }
+    if (settings.persistWithTmux) {
+      commands.add('if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s sshlink; fi');
+    }
     if (commands.isEmpty) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
       if (!isConnected) return;

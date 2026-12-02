@@ -241,13 +241,24 @@ class TerminalSettingsScreen extends StatelessWidget {
                     const SectionLabel('Sessions'),
                     AppCard(
                       padding: const EdgeInsets.all(16),
-                      child: AppSwitchRow(
-                        title: 'Reconnect on return',
-                        subtitle: 'Restore dropped SSH sessions when you come back to the app',
-                        value: settings.autoReconnect,
-                        onChanged: (value) => app.updateSettings(settings.copyWith(autoReconnect: value)),
-                        icon: Icons.refresh_rounded,
-                        divider: false,
+                      child: Column(
+                        children: [
+                          AppSwitchRow(
+                            title: 'Reconnect on return',
+                            subtitle: 'Restore dropped SSH sessions when you come back to the app',
+                            value: settings.autoReconnect,
+                            onChanged: (value) => app.updateSettings(settings.copyWith(autoReconnect: value)),
+                            icon: Icons.refresh_rounded,
+                          ),
+                          AppSwitchRow(
+                            title: 'Keep the remote session with tmux',
+                            subtitle: 'Reattach to the same tmux session after a reconnect (requires tmux on the server)',
+                            value: settings.persistWithTmux,
+                            onChanged: (value) => app.updateSettings(settings.copyWith(persistWithTmux: value)),
+                            icon: Icons.layers_outlined,
+                            divider: false,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),
