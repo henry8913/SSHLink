@@ -596,6 +596,10 @@ void main() {
     await tester.tap(find.text('Unlock with PIN'));
     await _settle(tester);
     expect(find.text('vault-content'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _settle(tester);
+    expect(find.text('vault-content'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

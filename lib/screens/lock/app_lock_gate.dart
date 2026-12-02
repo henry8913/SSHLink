@@ -74,9 +74,12 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         final since = _backgroundedAt;
         _backgroundedAt = null;
+        // A resume without a preceding background event is caused by the
+        // biometric prompt closing. Do not lock again in that case.
+        if (since == null) return;
         if (timeout <= 0) {
           if (mounted) setState(() => _unlocked = false);
-        } else if (since != null && DateTime.now().difference(since).inSeconds < timeout) {
+        } else if (DateTime.now().difference(since).inSeconds < timeout) {
           if (mounted) setState(() => _cover = false);
         } else {
           if (mounted) {
