@@ -147,6 +147,24 @@ class SettingsScreen extends StatelessWidget {
                         },
                         icon: Icons.notifications_active_outlined,
                       ),
+                      if (settings.sessionNotifications)
+                        AppSelectRow<String>(
+                          title: 'Test notification',
+                          subtitle: 'Check permissions and delivery',
+                          valueLabel: 'Send',
+                          icon: Icons.notification_add_outlined,
+                          onTap: () async {
+                            final sent = await NotificationService.showTest();
+                            if (context.mounted) {
+                              showToast(
+                                context,
+                                sent ? 'Test notification sent' : 'Cannot send notifications. Check system settings.',
+                                icon: sent ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+                                error: !sent,
+                              );
+                            }
+                          },
+                        ),
                       AppSwitchRow(
                         title: 'Confirm before closing a tab',
                         subtitle: 'Avoid dropping a session by accident',

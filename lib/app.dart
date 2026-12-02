@@ -133,7 +133,7 @@ class _ThemedApp extends StatelessWidget {
             padding: media.padding,
             viewPadding: media.viewPadding,
           ),
-          child: AppLockGate(child: SessionNotifications(child: child ?? const SizedBox.shrink())),
+          child: SessionNotifications(child: AppLockGate(child: child ?? const SizedBox.shrink())),
         );
       },
       home: const _RootGate(),

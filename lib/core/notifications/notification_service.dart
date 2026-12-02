@@ -102,6 +102,32 @@ class NotificationService {
     );
   }
 
+  static Future<bool> showTest() async {
+    await init();
+    if (!_initialized) return false;
+    try {
+      await _plugin.show(
+        id: 1299,
+        title: 'SSHLink notifications work',
+        body: 'This is a local test notification.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'ssh_test',
+            'SSHLink tests',
+            channelDescription: 'Test notifications',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+          macOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        ),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> clearSession() async {
     await init();
     if (!_initialized) return;
