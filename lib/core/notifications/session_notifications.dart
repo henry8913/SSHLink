@@ -18,6 +18,8 @@ class SessionNotifications extends StatefulWidget {
 }
 
 class _SessionNotificationsState extends State<SessionNotifications> with WidgetsBindingObserver {
+  bool _notifiedForBackground = false;
+
   @override
   void initState() {
     super.initState();
@@ -36,11 +38,15 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
+        if (_notifiedForBackground) return;
+        _notifiedForBackground = true;
         _show();
       case AppLifecycleState.resumed:
+        _notifiedForBackground = false;
         NotificationService.clearSession();
         _reconnect();
       case AppLifecycleState.detached:
+        _notifiedForBackground = false;
         NotificationService.clearSession();
     }
   }
