@@ -58,6 +58,7 @@ class _AiCommandSheetState extends State<_AiCommandSheet> {
         os: _os,
         baseUrl: app.settings.aiBaseUrl,
         model: app.settings.aiModel,
+        provider: AiProvider.parse(app.settings.aiProvider),
         apiKey: app.aiApiKey,
       );
       if (!mounted) return;

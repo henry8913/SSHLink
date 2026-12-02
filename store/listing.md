@@ -75,6 +75,10 @@ AI OPZIONALE
 • rischio evidenziato per i comandi distruttivi
 • chiave cifrata nel vault, nessun server SSHLink
 
+SICUREZZA
+• blocco app con Face ID, Touch ID o PIN
+• notifica locale quando una sessione SSH resta aperta in background
+
 COMODITÀ
 • snippet con variabili e cronologia comandi ricercabile
 • backup e ripristino JSON, con o senza segreti
@@ -130,6 +134,10 @@ OPTIONAL AI
 • nothing runs automatically: copy, insert or save it
 • risk badge for destructive commands
 • key encrypted in the vault, no SSHLink server
+
+SECURITY
+• app lock with Face ID, Touch ID or PIN
+• local notification when an SSH session stays open in the background
 
 CONVENIENCE
 • snippets with variables and searchable command history

@@ -17,6 +17,8 @@ Android, macOS, Windows e Linux.
 - Snippet, cronologia ricercabile e comandi rapidi
 - Vault locale AES-256-GCM, nessun account e nessun cloud
 - Generatore di comandi AI opzionale con API key dell'utente, rischio evidenziato e nessuna esecuzione automatica
+- Blocco app con Face ID, Touch ID o PIN e auto-lock
+- Notifica locale per sessioni SSH attive in background
 - Demo sandbox utilizzabile senza un server
 
 ## Download

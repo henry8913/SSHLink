@@ -79,8 +79,12 @@ class AppSettings {
     this.hasSeenWelcome = false,
     this.commandLibraryVersion = 0,
     this.aiEnabled = false,
+    this.aiProvider = 'openai',
     this.aiBaseUrl = 'https://api.openai.com/v1',
     this.aiModel = 'gpt-4o-mini',
+    this.appLockEnabled = false,
+    this.appLockTimeoutSeconds = 0,
+    this.sessionNotifications = false,
   });
 
   final AppThemeMode themeMode;
@@ -105,8 +109,12 @@ class AppSettings {
   final bool hasSeenWelcome;
   final int commandLibraryVersion;
   final bool aiEnabled;
+  final String aiProvider;
   final String aiBaseUrl;
   final String aiModel;
+  final bool appLockEnabled;
+  final int appLockTimeoutSeconds;
+  final bool sessionNotifications;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -131,8 +139,12 @@ class AppSettings {
     bool? hasSeenWelcome,
     int? commandLibraryVersion,
     bool? aiEnabled,
+    String? aiProvider,
     String? aiBaseUrl,
     String? aiModel,
+    bool? appLockEnabled,
+    int? appLockTimeoutSeconds,
+    bool? sessionNotifications,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -157,8 +169,12 @@ class AppSettings {
       hasSeenWelcome: hasSeenWelcome ?? this.hasSeenWelcome,
       commandLibraryVersion: commandLibraryVersion ?? this.commandLibraryVersion,
       aiEnabled: aiEnabled ?? this.aiEnabled,
+      aiProvider: aiProvider ?? this.aiProvider,
       aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
       aiModel: aiModel ?? this.aiModel,
+      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+      appLockTimeoutSeconds: appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
+      sessionNotifications: sessionNotifications ?? this.sessionNotifications,
     );
   }
 
@@ -185,8 +201,12 @@ class AppSettings {
         'hasSeenWelcome': hasSeenWelcome,
         'commandLibraryVersion': commandLibraryVersion,
         'aiEnabled': aiEnabled,
+        'aiProvider': aiProvider,
         'aiBaseUrl': aiBaseUrl,
         'aiModel': aiModel,
+        'appLockEnabled': appLockEnabled,
+        'appLockTimeoutSeconds': appLockTimeoutSeconds,
+        'sessionNotifications': sessionNotifications,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -234,8 +254,12 @@ class AppSettings {
       hasSeenWelcome: asBool(json['hasSeenWelcome']),
       commandLibraryVersion: asInt(json['commandLibraryVersion']),
       aiEnabled: asBool(json['aiEnabled']),
+      aiProvider: asString(json['aiProvider'], 'openai'),
       aiBaseUrl: asString(json['aiBaseUrl'], 'https://api.openai.com/v1'),
       aiModel: asString(json['aiModel'], 'gpt-4o-mini'),
+      appLockEnabled: asBool(json['appLockEnabled']),
+      appLockTimeoutSeconds: asInt(json['appLockTimeoutSeconds']),
+      sessionNotifications: asBool(json['sessionNotifications']),
     );
   }
 }

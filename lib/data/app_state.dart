@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:uuid/uuid.dart';
 
 import 'models/app_settings.dart';
@@ -467,6 +470,37 @@ class AppState extends ChangeNotifier {
       _data.settings.aiBaseUrl.trim().isNotEmpty &&
       _data.settings.aiModel.trim().isNotEmpty &&
       (aiApiKey?.isNotEmpty == true || _data.settings.aiBaseUrl.contains('localhost') || _data.settings.aiBaseUrl.contains('127.0.0.1'));
+
+  bool get appLockHasPin => (vault.get(SecretKeys.appLockPin) ?? '').isNotEmpty;
+
+  Future<void> setAppLockPin(String pin) async {
+    final salt = base64Encode(List<int>.generate(16, (_) => Random.secure().nextInt(256)));
+    final hash = await Sha256().hash(utf8.encode('$salt:$pin'));
+    await vault.put(SecretKeys.appLockPin, '$salt:${base64Encode(hash.bytes)}');
+    _changed();
+  }
+
+  Future<bool> verifyAppLockPin(String pin) async {
+    final stored = vault.get(SecretKeys.appLockPin);
+    if (stored == null || stored.isEmpty) return false;
+    final separator = stored.indexOf(':');
+    if (separator <= 0) return false;
+    final salt = stored.substring(0, separator);
+    final expected = stored.substring(separator + 1);
+    final hash = await Sha256().hash(utf8.encode('$salt:$pin'));
+    final actual = base64Encode(hash.bytes);
+    if (actual.length != expected.length) return false;
+    var diff = 0;
+    for (var i = 0; i < actual.length; i++) {
+      diff |= actual.codeUnitAt(i) ^ expected.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  Future<void> clearAppLockPin() async {
+    await vault.remove(SecretKeys.appLockPin);
+    _changed();
+  }
 
   Future<void> setAiApiKey(String? key) async {
     await vault.put(SecretKeys.aiApiKey, key?.trim());

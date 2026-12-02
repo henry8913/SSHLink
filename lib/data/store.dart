@@ -198,4 +198,5 @@ class SecretKeys {
   static String keyPassphrase(String keyId) => 'key:$keyId:passphrase';
   static String hostSudoPassword(String hostId) => 'host:$hostId:sudo';
   static const aiApiKey = 'ai:apiKey';
+  static const appLockPin = 'app:lockPin';
 }

@@ -6,10 +6,12 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/logo.dart';
+import 'core/notifications/session_notifications.dart';
 import 'core/widgets/security_dialogs.dart';
 import 'data/app_state.dart';
 import 'data/models/app_settings.dart';
 import 'data/store.dart';
+import 'screens/lock/app_lock_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/shell/app_shell.dart';
 import 'ssh/session_manager.dart';
@@ -131,7 +133,7 @@ class _ThemedApp extends StatelessWidget {
             padding: media.padding,
             viewPadding: media.viewPadding,
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: AppLockGate(child: SessionNotifications(child: child ?? const SizedBox.shrink())),
         );
       },
       home: const _RootGate(),

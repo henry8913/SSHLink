@@ -31,6 +31,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock SSHLink and protect your SSH credentials.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SSHLink connects to SSH servers on your local network.</string>
 	<key>UIApplicationSceneManifest</key>

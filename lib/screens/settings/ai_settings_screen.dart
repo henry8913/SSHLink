@@ -19,6 +19,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   late final TextEditingController _baseUrl;
   late final TextEditingController _model;
   late final TextEditingController _key;
+  late String _provider;
   bool _enabled = false;
   bool _obscure = true;
   bool _saving = false;
@@ -29,6 +30,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     super.initState();
     final app = context.read<AppState>();
     _enabled = app.settings.aiEnabled;
+    _provider = app.settings.aiProvider;
     _baseUrl = TextEditingController(text: app.settings.aiBaseUrl);
     _model = TextEditingController(text: app.settings.aiModel);
     _key = TextEditingController(text: app.aiApiKey ?? '');
@@ -42,10 +44,11 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     super.dispose();
   }
 
-  void _preset(String baseUrl, String model) {
+  void _preset(AiProvider provider) {
     setState(() {
-      _baseUrl.text = baseUrl;
-      _model.text = model;
+      _provider = provider.name;
+      _baseUrl.text = provider.defaultBaseUrl;
+      _model.text = provider.defaultModel;
       _enabled = true;
     });
   }
@@ -53,10 +56,12 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   Future<void> _save() async {
     final app = context.read<AppState>();
     setState(() => _saving = true);
+    final provider = AiProvider.parse(_provider);
     await app.updateSettings(app.settings.copyWith(
       aiEnabled: _enabled,
-      aiBaseUrl: _baseUrl.text.trim().isEmpty ? 'https://api.openai.com/v1' : _baseUrl.text.trim(),
-      aiModel: _model.text.trim().isEmpty ? 'gpt-4o-mini' : _model.text.trim(),
+      aiProvider: provider.name,
+      aiBaseUrl: _baseUrl.text.trim().isEmpty ? provider.defaultBaseUrl : _baseUrl.text.trim(),
+      aiModel: _model.text.trim().isEmpty ? provider.defaultModel : _model.text.trim(),
     ));
     await app.setAiApiKey(_key.text);
     if (!mounted) return;
@@ -72,6 +77,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
         os: 'linux',
         baseUrl: _baseUrl.text,
         model: _model.text,
+        provider: AiProvider.parse(_provider),
         apiKey: _key.text,
       );
       if (!mounted) return;
@@ -129,21 +135,12 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                             spacing: 7,
                             runSpacing: 7,
                             children: [
-                              PillChip(
-                                label: 'OpenAI',
-                                selected: _baseUrl.text.contains('openai.com'),
-                                onTap: () => _preset('https://api.openai.com/v1', 'gpt-4o-mini'),
-                              ),
-                              PillChip(
-                                label: 'OpenRouter',
-                                selected: _baseUrl.text.contains('openrouter.ai'),
-                                onTap: () => _preset('https://openrouter.ai/api/v1', 'openai/gpt-4o-mini'),
-                              ),
-                              PillChip(
-                                label: 'Ollama',
-                                selected: _baseUrl.text.contains('localhost') || _baseUrl.text.contains('127.0.0.1'),
-                                onTap: () => _preset('http://localhost:11434/v1', 'llama3.2'),
-                              ),
+                              for (final provider in AiProvider.values)
+                                PillChip(
+                                  label: provider.label,
+                                  selected: _provider == provider.name,
+                                  onTap: () => _preset(provider),
+                                ),
                             ],
                           ),
                           const SizedBox(height: 14),
@@ -152,7 +149,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                             label: 'Base URL',
                             hint: 'https://api.openai.com/v1',
                             prefixIcon: Icons.link_rounded,
-                            helper: 'Any OpenAI-compatible endpoint. Local URLs work without a key on desktop.',
+                            helper: 'Use the provider base URL, or any OpenAI-compatible endpoint. Local URLs work without a key on desktop.',
                           ),
                           const SizedBox(height: 12),
                           AppTextField(

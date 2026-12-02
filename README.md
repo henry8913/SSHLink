@@ -37,6 +37,8 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Sicurezza locale** — vault AES-256-GCM, chiavi nel keychain, known hosts TOFU; nessun account e nessun cloud
 - **Temi che seguono l'app** — 15 palette più System, con risposte OSC per le TUI
 - **AI opzionale** — genera comandi dal linguaggio naturale con la tua API key; nessuna esecuzione automatica
+- **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
+- **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 
 ## Su desktop
 
@@ -236,13 +238,15 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 - L'AI è disattivata per default. Se la abiliti, solo il testo della richiesta e il sistema
   operativo scelto vengono inviati al provider configurato; chiave e prompt non passano
   da server SSHLink.
+- Il blocco app salva solo un hash salato del PIN nel vault cifrato. Le notifiche di
+  sessione sono locali: non esiste un servizio push e nessun dato viene inviato a SSHLink.
 
 ## Stato dei test
 
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 31 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 32 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

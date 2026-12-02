@@ -20,6 +20,7 @@ import 'package:sshlink/screens/settings/about_screen.dart';
 import 'package:sshlink/screens/settings/appearance_screen.dart';
 import 'package:sshlink/screens/settings/terminal_settings_screen.dart';
 import 'package:sshlink/screens/settings/ai_settings_screen.dart';
+import 'package:sshlink/screens/lock/app_lock_gate.dart';
 import 'package:sshlink/screens/hosts/host_editor_screen.dart';
 import 'package:sshlink/screens/hosts/connection_info_sheet.dart';
 import 'package:sshlink/screens/snippets/snippet_editor_screen.dart';
@@ -567,6 +568,33 @@ void main() {
     expect(find.text('AI commands'), findsWidgets);
     expect(find.text('Base URL'), findsOneWidget);
     expect(find.text('API key'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('app lock requires the PIN before showing content', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    await harness.state.setAppLockPin('1234');
+    await harness.state.updateSettings(harness.state.settings.copyWith(appLockEnabled: true));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: const AppLockGate(child: Text('vault-content')),
+      ),
+    ));
+    await _settle(tester);
+    expect(find.text('SSHLink is locked'), findsOneWidget);
+    expect(find.text('vault-content'), findsNothing);
+
+    await tester.enterText(find.byType(TextFormField).first, '1234');
+    await tester.tap(find.text('Unlock with PIN'));
+    await _settle(tester);
+    expect(find.text('vault-content'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

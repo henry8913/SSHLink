@@ -35,6 +35,14 @@ to that provider. Terminal output, hostnames, IP addresses and SSH keys are not
 sent. This app never runs the generated command automatically. The provider's own
 privacy policy applies to that request.
 
+## App lock and notifications
+
+If you enable the app lock, SSHLink stores only a salted hash of your PIN in the
+encrypted vault and asks the operating system for Face ID, Touch ID or the device
+passcode. The PIN is never sent anywhere. Session notifications are generated
+locally on your device; SSHLink does not use a push service and does not send
+session details to the developer.
+
 ## Backups and exports
 
 Backups and private-key exports are created only when you ask for them, and are

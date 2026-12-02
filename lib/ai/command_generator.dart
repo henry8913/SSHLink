@@ -2,6 +2,38 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+enum AiProvider {
+  openai,
+  anthropic,
+  gemini,
+  custom;
+
+  static AiProvider parse(String? value) {
+    return AiProvider.values.firstWhere((item) => item.name == value, orElse: () => AiProvider.openai);
+  }
+
+  String get label => switch (this) {
+        AiProvider.openai => 'OpenAI',
+        AiProvider.anthropic => 'Claude',
+        AiProvider.gemini => 'Gemini',
+        AiProvider.custom => 'Custom',
+      };
+
+  String get defaultBaseUrl => switch (this) {
+        AiProvider.openai => 'https://api.openai.com/v1',
+        AiProvider.anthropic => 'https://api.anthropic.com',
+        AiProvider.gemini => 'https://generativelanguage.googleapis.com',
+        AiProvider.custom => 'https://',
+      };
+
+  String get defaultModel => switch (this) {
+        AiProvider.openai => 'gpt-4o-mini',
+        AiProvider.anthropic => 'claude-sonnet-4-5',
+        AiProvider.gemini => 'gemini-2.5-flash',
+        AiProvider.custom => 'gpt-4o-mini',
+      };
+}
+
 enum AiRisk { safe, caution, danger }
 
 class AiCommandResult {
@@ -34,44 +66,43 @@ class AiCommandGenerator {
     required String os,
     required String baseUrl,
     required String model,
+    AiProvider provider = AiProvider.openai,
     String? apiKey,
     Duration timeout = const Duration(seconds: 35),
   }) async {
     final trimmedPrompt = prompt.trim();
     if (trimmedPrompt.isEmpty) throw const AiException('Describe the command you need.');
     if (model.trim().isEmpty) throw const AiException('Set a model in AI settings.');
+    final key = apiKey?.trim() ?? '';
+    final system = _systemPrompt(os);
 
-    final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final request = await client.postUrl(endpoint(baseUrl)).timeout(timeout);
-      request.headers.contentType = ContentType.json;
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final key = apiKey?.trim();
-      if (key != null && key.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $key');
-      }
-      request.write(jsonEncode({
-        'model': model.trim(),
-        'temperature': 0.2,
-        'messages': [
-          {'role': 'system', 'content': _systemPrompt(os)},
-          {'role': 'user', 'content': trimmedPrompt},
-        ],
-      }));
-      final response = await request.close().timeout(timeout);
-      final body = await utf8.decoder.bind(response).join();
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw AiException(_httpError(response.statusCode, body));
-      }
-      final decoded = jsonDecode(body);
-      if (decoded is! Map<String, dynamic>) throw const AiException('Unexpected response from the provider.');
-      final choices = decoded['choices'];
-      if (choices is! List || choices.isEmpty) throw const AiException('The provider returned no command.');
-      final message = choices.first is Map ? (choices.first as Map)['message'] : null;
-      final content = message is Map ? message['content'] : null;
-      if (content is! String || content.trim().isEmpty) {
-        throw const AiException('The provider returned an empty response.');
-      }
+      final content = switch (provider) {
+        AiProvider.anthropic => await _anthropic(
+            prompt: trimmedPrompt,
+            system: system,
+            baseUrl: baseUrl,
+            model: model,
+            apiKey: key,
+            timeout: timeout,
+          ),
+        AiProvider.gemini => await _gemini(
+            prompt: trimmedPrompt,
+            system: system,
+            baseUrl: baseUrl,
+            model: model,
+            apiKey: key,
+            timeout: timeout,
+          ),
+        AiProvider.openai || AiProvider.custom => await _openAi(
+            prompt: trimmedPrompt,
+            system: system,
+            baseUrl: baseUrl,
+            model: model,
+            apiKey: key,
+            timeout: timeout,
+          ),
+      };
       return parse(content);
     } on AiException {
       rethrow;
@@ -81,9 +112,171 @@ class AiCommandGenerator {
       throw const AiException('Cannot reach the provider. Check the URL and your connection.');
     } on FormatException {
       throw const AiException('The provider returned invalid JSON.');
+    }
+  }
+
+  static Future<String> _openAi({
+    required String prompt,
+    required String system,
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+    required Duration timeout,
+  }) async {
+    final headers = <String, String>{};
+    if (apiKey.isNotEmpty) headers[HttpHeaders.authorizationHeader] = 'Bearer $apiKey';
+    final decoded = await _post(
+      endpoint(baseUrl),
+      headers,
+      {
+        'model': model.trim(),
+        'temperature': 0.2,
+        'messages': [
+          {'role': 'system', 'content': system},
+          {'role': 'user', 'content': prompt},
+        ],
+      },
+      timeout,
+    );
+    final choices = decoded['choices'];
+    if (choices is! List || choices.isEmpty) throw const AiException('The provider returned no command.');
+    final message = choices.first is Map ? (choices.first as Map)['message'] : null;
+    final content = message is Map ? message['content'] : null;
+    if (content is! String || content.trim().isEmpty) {
+      throw const AiException('The provider returned an empty response.');
+    }
+    return content;
+  }
+
+  static Future<String> _anthropic({
+    required String prompt,
+    required String system,
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+    required Duration timeout,
+  }) async {
+    if (apiKey.isEmpty) throw const AiException('Add the Claude API key in AI settings.');
+    final decoded = await _post(
+      anthropicEndpoint(baseUrl),
+      {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      {
+        'model': model.trim(),
+        'max_tokens': 1024,
+        'temperature': 0.2,
+        'system': system,
+        'messages': [
+          {'role': 'user', 'content': prompt},
+        ],
+      },
+      timeout,
+    );
+    final blocks = decoded['content'];
+    if (blocks is List) {
+      final text = blocks
+          .whereType<Map>()
+          .where((block) => block['type'] == 'text')
+          .map((block) => block['text']?.toString() ?? '')
+          .join('\n')
+          .trim();
+      if (text.isNotEmpty) return text;
+    }
+    throw const AiException('Claude returned an empty response.');
+  }
+
+  static Future<String> _gemini({
+    required String prompt,
+    required String system,
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+    required Duration timeout,
+  }) async {
+    if (apiKey.isEmpty) throw const AiException('Add the Gemini API key in AI settings.');
+    final decoded = await _post(
+      geminiEndpoint(baseUrl, model, apiKey),
+      const {},
+      {
+        'systemInstruction': {
+          'parts': [
+            {'text': system},
+          ],
+        },
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': prompt},
+            ],
+          },
+        ],
+        'generationConfig': {'temperature': 0.2},
+      },
+      timeout,
+    );
+    final candidates = decoded['candidates'];
+    if (candidates is List && candidates.isNotEmpty) {
+      final content = candidates.first is Map ? (candidates.first as Map)['content'] : null;
+      final parts = content is Map ? content['parts'] : null;
+      if (parts is List) {
+        final text = parts.whereType<Map>().map((part) => part['text']?.toString() ?? '').join('').trim();
+        if (text.isNotEmpty) return text;
+      }
+    }
+    throw const AiException('Gemini returned an empty response.');
+  }
+
+  static Future<Map<String, dynamic>> _post(
+    Uri uri,
+    Map<String, String> headers,
+    Map<String, Object?> body,
+    Duration timeout,
+  ) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final request = await client.postUrl(uri).timeout(timeout);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      headers.forEach(request.headers.set);
+      request.write(jsonEncode(body));
+      final response = await request.close().timeout(timeout);
+      final text = await utf8.decoder.bind(response).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AiException(_httpError(response.statusCode, text));
+      }
+      final decoded = jsonDecode(text);
+      if (decoded is! Map<String, dynamic>) throw const AiException('Unexpected response from the provider.');
+      return decoded;
     } finally {
       client.close(force: true);
     }
+  }
+
+  static Uri anthropicEndpoint(String baseUrl) {
+    var base = baseUrl.trim();
+    if (base.isEmpty) base = AiProvider.anthropic.defaultBaseUrl;
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    if (base.endsWith('/v1/messages')) return Uri.parse(base);
+    if (base.endsWith('/v1')) return Uri.parse('$base/messages');
+    return Uri.parse('$base/v1/messages');
+  }
+
+  static Uri geminiEndpoint(String baseUrl, String model, String apiKey) {
+    final cleanModel = model.trim().replaceFirst(RegExp(r'^models/'), '');
+    var base = baseUrl.trim();
+    if (base.isEmpty) base = AiProvider.gemini.defaultBaseUrl;
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    final path = base.endsWith('/v1beta')
+        ? '$base/models/$cleanModel:generateContent'
+        : '$base/v1beta/models/$cleanModel:generateContent';
+    return Uri.parse(path).replace(queryParameters: {'key': apiKey});
   }
 
   static Uri endpoint(String baseUrl) {

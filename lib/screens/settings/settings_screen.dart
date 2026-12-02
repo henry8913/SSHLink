@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/terminal_themes.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
@@ -12,6 +13,7 @@ import '../keychain/keychain_screen.dart';
 import '../terminal/terminal_screen.dart';
 import 'about_screen.dart';
 import 'ai_settings_screen.dart';
+import 'app_lock_settings_screen.dart';
 import 'appearance_screen.dart';
 import 'data_settings_screen.dart';
 import 'terminal_settings_screen.dart';
@@ -192,6 +194,35 @@ class SettingsScreen extends StatelessWidget {
                         valueLabel: settings.historyEnabled ? 'On' : 'Off',
                         icon: Icons.history_rounded,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TerminalSettingsScreen())),
+                      ),
+                      AppSelectRow<String>(
+                        title: 'App lock',
+                        subtitle: settings.appLockEnabled
+                            ? 'Face ID/Touch ID or app PIN · ${settings.appLockTimeoutSeconds == 0 ? 'immediate' : 'after ${settings.appLockTimeoutSeconds ~/ 60} min'}'
+                            : 'Require Face ID/Touch ID or a PIN to open',
+                        valueLabel: settings.appLockEnabled ? 'On' : 'Off',
+                        icon: Icons.lock_rounded,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppLockSettingsScreen())),
+                      ),
+                      AppSwitchRow(
+                        title: 'Session notifications',
+                        subtitle: 'Show a notification when SSH sessions are open in the background',
+                        value: settings.sessionNotifications,
+                        onChanged: (value) async {
+                          if (value) {
+                            final granted = await NotificationService.requestPermissions();
+                            if (!granted) {
+                              if (context.mounted) {
+                                showToast(context, 'Notifications are disabled in system settings', icon: Icons.notifications_off_outlined, error: true);
+                              }
+                              return;
+                            }
+                          }
+                          if (context.mounted) {
+                            await context.read<AppState>().updateSettings(settings.copyWith(sessionNotifications: value));
+                          }
+                        },
+                        icon: Icons.notifications_active_outlined,
                       ),
                       AppSwitchRow(
                         title: 'Confirm before closing a tab',
