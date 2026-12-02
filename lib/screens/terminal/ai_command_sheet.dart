@@ -11,6 +11,7 @@ import '../../data/app_state.dart';
 import '../../data/models/snippet.dart';
 import '../../ssh/terminal_session.dart';
 import '../settings/ai_settings_screen.dart';
+import '../snippets/snippet_editor_screen.dart';
 
 Future<void> showAiCommandSheet(BuildContext context, TerminalSession session) {
   return showAppSheet<void>(
@@ -89,17 +90,21 @@ class _AiCommandSheetState extends State<_AiCommandSheet> {
   Future<void> _saveSnippet() async {
     final result = _result;
     if (result == null) return;
-    final app = context.read<AppState>();
-    final name = _prompt.text.trim().isEmpty ? 'AI command' : _prompt.text.trim();
-    await app.addSnippet(Snippet(
+    final rawName = _prompt.text.trim().isEmpty ? 'AI command' : _prompt.text.trim();
+    final draft = Snippet(
       id: '',
-      name: name.length > 60 ? name.substring(0, 60) : name,
+      name: rawName.length > 60 ? rawName.substring(0, 60) : rawName,
       command: result.command,
       description: result.explanation,
       tags: ['ai', _os],
       createdAt: DateTime.now(),
-    ));
-    if (mounted) showToast(context, 'Saved to snippets', icon: Icons.check_circle_outline_rounded);
+    );
+    final saved = await Navigator.of(context).push<Snippet>(
+      MaterialPageRoute(builder: (_) => SnippetEditorScreen(draft: draft)),
+    );
+    if (saved == null || !mounted) return;
+    showToast(context, 'Saved to snippets', icon: Icons.check_circle_outline_rounded);
+    Navigator.pop(context);
   }
 
   Color _riskColor(BuildContext context) {
@@ -266,7 +271,7 @@ class _AiCommandSheetState extends State<_AiCommandSheet> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: SecondaryButton(
-                          label: 'Save snippet',
+                          label: 'Save as snippet…',
                           icon: Icons.bookmark_add_outlined,
                           height: 44,
                           onPressed: _saveSnippet,

@@ -599,6 +599,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('AI draft opens the snippet editor prefilled', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: SnippetEditorScreen(
+          draft: Snippet(
+            id: '',
+            name: 'AI test',
+            command: 'echo AI',
+            description: 'Generated command',
+            tags: ['ai', 'linux'],
+            createdAt: DateTime(2026),
+          ),
+        ),
+      ),
+    ));
+    await _settle(tester);
+    expect(find.text('AI test'), findsOneWidget);
+    expect(find.text('echo AI'), findsWidgets);
+    await tester.tap(find.text('Save').first);
+    await _settle(tester);
+    expect(harness.state.snippets.any((snippet) => snippet.name == 'AI test'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('desktop: sidebar navigation and no layout overflow', (tester) async {
     _setSurface(tester, const Size(1280, 900));
     final harness = (await tester.runAsync(_createHarness))!;

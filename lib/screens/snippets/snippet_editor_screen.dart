@@ -10,8 +10,9 @@ import '../../data/app_state.dart';
 import '../../data/models/snippet.dart';
 
 class SnippetEditorScreen extends StatefulWidget {
-  const SnippetEditorScreen({super.key, this.snippet});
+  const SnippetEditorScreen({super.key, this.snippet, this.draft});
   final Snippet? snippet;
+  final Snippet? draft;
 
   @override
   State<SnippetEditorScreen> createState() => _SnippetEditorScreenState();
@@ -31,11 +32,12 @@ class _SnippetEditorScreenState extends State<SnippetEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.snippet?.name ?? '');
-    _command = TextEditingController(text: widget.snippet?.command ?? '');
-    _description = TextEditingController(text: widget.snippet?.description ?? '');
-    _tags = TextEditingController(text: widget.snippet?.tags.join(', ') ?? '');
-    _favorite = widget.snippet?.favorite ?? false;
+    final seed = widget.snippet ?? widget.draft;
+    _name = TextEditingController(text: seed?.name ?? '');
+    _command = TextEditingController(text: seed?.command ?? '');
+    _description = TextEditingController(text: seed?.description ?? '');
+    _tags = TextEditingController(text: seed?.tags.join(', ') ?? '');
+    _favorite = seed?.favorite ?? false;
     _command.addListener(() => setState(() {}));
   }
 

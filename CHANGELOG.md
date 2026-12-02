@@ -10,6 +10,7 @@ All notable changes to SSHLink are documented here. The format follows
 
 - Libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
 - Creazione di un comando direttamente da Quick commands, senza uscire dal terminale
+- «Salva come snippet» da AI apre l'editor con nome, comando, descrizione e tag già compilati, da rivedere e modificare prima del salvataggio
 - Generatore di comandi AI opzionale con API key dell'utente, rischio evidenziato e nessuna esecuzione automatica
 - Import degli host da un file `~/.ssh/config`
 - Blocco app con Face ID, Touch ID o PIN e auto-lock configurabile
