@@ -95,11 +95,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _onTuiPointerMove(PointerMoveEvent event) {
     if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
     if (!_shouldPageScroll(_session.terminal)) return;
+    final step = _tuiStep(touch: true);
     _tuiDrag += event.delta.dy;
-    while (_tuiDrag.abs() >= _tuiPageStep) {
+    while (_tuiDrag.abs() >= step) {
       final scrollDown = _tuiDrag < 0;
-      _session.sendKeyBarKey(scrollDown ? 'pgdn' : 'pgup');
-      _tuiDrag += scrollDown ? _tuiPageStep : -_tuiPageStep;
+      _sendTuiStep(scrollDown);
+      _tuiDrag += scrollDown ? step : -step;
     }
   }
 
@@ -111,13 +112,27 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _pageTui(event.panDelta.dy);
   }
 
+  double _tuiStep({required bool touch}) {
+    if (_session.usesTuiLineScroll) return touch ? 14 : 8;
+    return touch ? _tuiPageStep : _tuiWheelStep;
+  }
+
+  void _sendTuiStep(bool down) {
+    if (_session.usesTuiLineScroll) {
+      _session.sendTuiLineScroll(down: down);
+    } else {
+      _session.sendKeyBarKey(down ? 'pgdn' : 'pgup');
+    }
+  }
+
   void _pageTui(double delta) {
     if (delta == 0 || !_shouldPageScroll(_session.terminal)) return;
+    final step = _tuiStep(touch: false);
     _tuiWheel += delta;
-    while (_tuiWheel.abs() >= _tuiWheelStep) {
+    while (_tuiWheel.abs() >= step) {
       final scrollDown = _tuiWheel > 0;
-      _session.sendKeyBarKey(scrollDown ? 'pgdn' : 'pgup');
-      _tuiWheel += scrollDown ? -_tuiWheelStep : _tuiWheelStep;
+      _sendTuiStep(scrollDown);
+      _tuiWheel += scrollDown ? -step : step;
     }
   }
 

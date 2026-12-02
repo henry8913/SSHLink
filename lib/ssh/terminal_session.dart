@@ -36,6 +36,7 @@ class TerminalSession extends ChangeNotifier {
     terminal = Terminal(maxLines: 8000);
     terminal.onOutput = _handleOutput;
     terminal.onResize = _handleResize;
+    terminal.onTitleChange = (title) => terminalTitle = title;
     paletteId = host.terminalPaletteId ?? settings.terminalPaletteId;
     fontSize = (host.fontSize ?? settings.terminalFontSize).toDouble();
     if (isDemo) {
@@ -58,6 +59,11 @@ class TerminalSession extends ChangeNotifier {
 
   String paletteId = 'graphite';
   double fontSize = 13;
+  String terminalTitle = '';
+
+  /// Some full-screen TUIs set an "OC | ..." title; use their line-scroll
+  /// keys for a smoother touch/trackpad scroll than full-page jumps.
+  bool get usesTuiLineScroll => terminalTitle.startsWith('OC |');
 
   SessionStatus status = SessionStatus.idle;
   String? errorMessage;
@@ -626,6 +632,11 @@ class TerminalSession extends ChangeNotifier {
   void sendTerminalReply(String data) {
     if (isDemo) return;
     _writeRaw(data);
+  }
+
+  /// Line scroll keys used by some full-screen TUIs: Ctrl+Alt+Y / Ctrl+Alt+E.
+  void sendTuiLineScroll({required bool down}) {
+    _writeRaw(down ? '\x1b\x05' : '\x1b\x19');
   }
 
   void sendCtrl(String char) {

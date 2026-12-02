@@ -15,6 +15,7 @@ All notable changes to SSHLink are documented here. The format follows
 
 - Moduli e dialoghi si alzano sopra la tastiera e restano scrollabili
 - Scorrendo una lista o un modulo la tastiera si chiude automaticamente
+- Scroll riga per riga nelle TUI che supportano scorciatoie dedicate, più fluido di un salto pagina
 
 ## [1.0.0] — 2026-12-01
 

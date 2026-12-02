@@ -240,6 +240,8 @@ void main() {
       createdAt: DateTime(2026),
     ));
     final demo = harness.sessions.openDemo();
+    demo.terminal.write('\x1b]0;OC | test\x07');
+    expect(demo.usesTuiLineScroll, isTrue);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: harness.state),
