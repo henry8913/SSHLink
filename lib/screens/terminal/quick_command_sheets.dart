@@ -495,6 +495,7 @@ class _QuickSnippetFormState extends State<_QuickSnippetForm> {
         ),
         Flexible(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

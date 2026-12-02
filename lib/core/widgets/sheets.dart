@@ -19,16 +19,22 @@ Future<T?> showAppSheet<T>(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final c = sheetContext.colors;
-      return Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(sheetContext).size.height * (expand ? 0.94 : 0.9),
+      final media = MediaQuery.of(sheetContext);
+      final keyboardInset = media.viewInsets.bottom;
+      final availableHeight = media.size.height - keyboardInset;
+      return Padding(
+        padding: EdgeInsets.only(bottom: keyboardInset),
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: availableHeight * (expand ? 0.94 : 0.9),
+          ),
+          decoration: BoxDecoration(
+            color: c.background,
+            borderRadius: AppRadius.sheet,
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 40, offset: Offset(0, -8))],
+          ),
+          child: builder(sheetContext),
         ),
-        decoration: BoxDecoration(
-          color: c.background,
-          borderRadius: AppRadius.sheet,
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 40, offset: Offset(0, -8))],
-        ),
-        child: builder(sheetContext),
       );
     },
   );
