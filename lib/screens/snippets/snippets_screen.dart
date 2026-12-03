@@ -105,6 +105,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
         ),
         ActionSheetItem(
           label: 'Edit snippet',
+          keepOpen: true,
           icon: Icons.edit_outlined,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SnippetEditorScreen(snippet: snippet))),
         ),

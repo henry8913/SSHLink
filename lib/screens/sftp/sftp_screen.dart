@@ -224,11 +224,13 @@ class _SftpScreenState extends State<SftpScreen> {
         if (error == null)
           ActionSheetItem(
             label: 'Preview',
+          keepOpen: true,
             icon: Icons.visibility_outlined,
             onTap: () => _preview(entry),
           ),
         ActionSheetItem(
           label: 'Download',
+          keepOpen: true,
           icon: Icons.download_rounded,
           onTap: () => _download(entry),
         ),
@@ -242,6 +244,7 @@ class _SftpScreenState extends State<SftpScreen> {
         ),
         ActionSheetItem(
           label: 'Rename',
+          keepOpen: true,
           icon: Icons.drive_file_rename_outline_rounded,
           onTap: () async {
             final name = await showInputDialog(context, title: 'Rename', initialValue: entry.name, confirmLabel: 'Rename');
@@ -256,6 +259,7 @@ class _SftpScreenState extends State<SftpScreen> {
         ),
         ActionSheetItem(
           label: 'Delete',
+          keepOpen: true,
           icon: Icons.delete_outline_rounded,
           destructive: true,
           onTap: () async {

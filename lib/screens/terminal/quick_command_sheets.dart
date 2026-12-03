@@ -63,6 +63,7 @@ Future<void> showQuickSnippetActions(BuildContext context, TerminalSession sessi
       ),
       ActionSheetItem(
         label: 'Edit command',
+          keepOpen: true,
         icon: Icons.edit_outlined,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => SnippetEditorScreen(snippet: snippet)),

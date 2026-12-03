@@ -26,12 +26,14 @@ class KeychainScreen extends StatelessWidget {
       actions: [
         ActionSheetItem(
           label: 'Generate Ed25519 key',
+          keepOpen: true,
           subtitle: 'Recommended for new servers',
           icon: Icons.auto_awesome_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeyEditorScreen(mode: KeyEditorMode.generate))),
         ),
         ActionSheetItem(
           label: 'Import private key',
+          keepOpen: true,
           subtitle: 'OpenSSH, PKCS#1 RSA or SEC1 EC',
           icon: Icons.file_open_outlined,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeyEditorScreen(mode: KeyEditorMode.import))),

@@ -70,11 +70,13 @@ class _HostsScreenState extends State<HostsScreen> {
       actions: [
         ActionSheetItem(
           label: 'Open demo',
+          keepOpen: true,
           icon: Icons.play_arrow_rounded,
           onTap: _openDemo,
         ),
         ActionSheetItem(
           label: 'New window',
+          keepOpen: true,
           subtitle: 'A separate demo shell with its own tmux session',
           icon: Icons.open_in_new_rounded,
           onTap: () async {
@@ -85,6 +87,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'Browse files (SFTP)',
+          keepOpen: true,
           subtitle: 'Explore the simulated Linux filesystem',
           icon: Icons.folder_open_rounded,
           onTap: () {
@@ -94,6 +97,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'Server dashboard',
+          keepOpen: true,
           subtitle: 'Pro · simulated CPU, memory, disk and Docker',
           icon: Icons.monitor_heart_outlined,
           onTap: () async {
@@ -105,6 +109,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'Multi-exec',
+          keepOpen: true,
           subtitle: 'Pro · try it with the sandbox',
           icon: Icons.dynamic_feed_outlined,
           onTap: () async {
@@ -253,30 +258,35 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'New window',
+          keepOpen: true,
           subtitle: 'Open another terminal on the same host',
           icon: Icons.open_in_new_rounded,
           onTap: () => _openHost(host, newWindow: true),
         ),
         ActionSheetItem(
           label: 'Connection info',
+          keepOpen: true,
           subtitle: 'SSH command, user, IP and public key',
           icon: Icons.info_outline_rounded,
           onTap: () => showConnectionInfo(context, host),
         ),
         ActionSheetItem(
           label: 'Browse files',
+          keepOpen: true,
           subtitle: 'Open SFTP for this host',
           icon: Icons.folder_open_rounded,
           onTap: () => _openSftp(host),
         ),
         ActionSheetItem(
           label: 'Server dashboard',
+          keepOpen: true,
           subtitle: 'Pro · CPU, memory, disk, services and Docker',
           icon: Icons.monitor_heart_outlined,
           onTap: () => _openDashboard(host),
         ),
         ActionSheetItem(
           label: 'Multi-exec',
+          keepOpen: true,
           subtitle: 'Pro · run a command on several hosts',
           icon: Icons.dynamic_feed_outlined,
           onTap: () async {
@@ -287,6 +297,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'Edit host',
+          keepOpen: true,
           icon: Icons.edit_outlined,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: host))),
         ),
@@ -305,6 +316,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
         ActionSheetItem(
           label: 'Open keychain',
+          keepOpen: true,
           icon: Icons.key_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KeychainScreen())),
         ),

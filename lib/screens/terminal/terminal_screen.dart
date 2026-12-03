@@ -648,12 +648,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
       actions: [
         ActionSheetItem(
           label: 'Quick commands',
+          keepOpen: true,
           subtitle: 'Snippets, history and one-tap commands',
           icon: Icons.data_object_rounded,
           onTap: () => showQuickCommands(context, session),
         ),
         ActionSheetItem(
           label: 'New window',
+          keepOpen: true,
           subtitle: session.isDemoSession
               ? 'A separate demo shell with its own tmux session'
               : 'An independent tmux session on the same host',
@@ -670,6 +672,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Settings',
+          keepOpen: true,
           subtitle: 'Themes, fonts, AI, security and data',
           icon: Icons.settings_outlined,
           onTap: () => Navigator.of(context).push(
@@ -678,6 +681,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Ask AI',
+          keepOpen: true,
           subtitle: 'Describe a task and insert the generated command',
           icon: Icons.auto_awesome_rounded,
           onTap: () => showAiCommandSheet(context, session),
@@ -717,6 +721,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           ),
         ActionSheetItem(
           label: 'tmux sessions',
+          keepOpen: true,
             subtitle: 'Pro · switch, attach or kill remote sessions',
             icon: Icons.layers_outlined,
             onTap: () async {
@@ -726,6 +731,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           ),
         ActionSheetItem(
           label: 'Server dashboard',
+          keepOpen: true,
           subtitle: 'Pro · CPU, memory, disk, services and Docker',
           icon: Icons.monitor_heart_outlined,
           onTap: () async {
@@ -736,6 +742,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Multi-exec',
+          keepOpen: true,
           subtitle: 'Pro · run a command on several hosts',
           icon: Icons.dynamic_feed_outlined,
           onTap: () async {
@@ -746,36 +753,42 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Session tools',
+          keepOpen: true,
           subtitle: 'Snippets, history, keys and theme',
           icon: Icons.widgets_outlined,
           onTap: () => showSessionTools(context, session),
         ),
         ActionSheetItem(
           label: 'Terminal tips',
+          keepOpen: true,
           subtitle: 'Gestures, copy/paste, AI, themes, sessions and more',
           icon: Icons.help_outline_rounded,
           onTap: () => _showTerminalTips(),
         ),
         ActionSheetItem(
           label: 'Browse files (SFTP)',
+          keepOpen: true,
           subtitle: session.isDemoSession ? 'Explore the simulated Linux filesystem' : null,
           icon: Icons.folder_open_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
         ),
         ActionSheetItem(
           label: 'Port forwarding',
+          keepOpen: true,
           subtitle: session.isDemoSession ? 'Simulated local and dynamic tunnels' : null,
           icon: Icons.alt_route_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForwardsScreen(session: session))),
         ),
         ActionSheetItem(
           label: 'Connection info',
+          keepOpen: true,
           subtitle: 'SSH command, user, IP and public key',
           icon: Icons.info_outline_rounded,
           onTap: () => showConnectionInfo(context, session.host),
         ),
         ActionSheetItem(
           label: 'Full session history',
+          keepOpen: true,
           subtitle: 'Read and search everything from the start, including tmux scrollback',
           icon: Icons.history_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionHistoryScreen(session: session))),
@@ -846,11 +859,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Terminal theme',
+          keepOpen: true,
           icon: Icons.palette_outlined,
           onTap: _showTheme,
         ),
         ActionSheetItem(
           label: 'Edit host',
+          keepOpen: true,
           icon: Icons.edit_outlined,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: session.host))),
         ),

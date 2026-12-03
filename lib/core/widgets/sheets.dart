@@ -126,6 +126,7 @@ class ActionSheetItem {
     this.destructive = false,
     this.subtitle,
     this.trailing,
+    this.keepOpen = false,
   });
 
   final String label;
@@ -134,6 +135,11 @@ class ActionSheetItem {
   final bool destructive;
   final String? subtitle;
   final Widget? trailing;
+
+  /// Keeps this menu underneath the screen or sheet opened by [onTap], so
+  /// closing that screen returns here instead of jumping straight to the
+  /// terminal. Use it for navigation actions, not for one-shot commands.
+  final bool keepOpen;
 }
 
 Future<void> showActionSheet(
@@ -163,7 +169,7 @@ Future<void> showActionSheet(
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
-                        Navigator.pop(sheetContext);
+                        if (!action.keepOpen) Navigator.pop(sheetContext);
                         action.onTap?.call();
                       },
                       child: Padding(

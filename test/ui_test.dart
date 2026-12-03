@@ -783,6 +783,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('host menu stays under settings and closes one level at a time', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    await tester.pumpWidget(harness.app());
+    await _settle(tester);
+    await tester.tap(find.text('Demo sandbox'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Menu'));
+    await _settle(tester);
+    await tester.tap(find.text('Settings'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await _settle(tester);
+    expect(find.text('Settings'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('demo session is unique and restores as a tab', (tester) async {
     final harness = await _createHarness();
     addTearDown(harness.dispose);
