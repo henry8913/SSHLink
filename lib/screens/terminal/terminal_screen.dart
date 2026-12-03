@@ -71,6 +71,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
   static const double _tuiPageStep = 56;
   static const double _tuiWheelStep = 24;
   double _tuiDrag = 0;
+  double _historyDrag = 0;
+  bool _historyMode = false;
   double _tuiWheel = 0;
   int _tuiPointers = 0;
 
@@ -114,6 +116,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _onTuiPointerDown(PointerDownEvent event) {
     _tuiPointers++;
     _tuiDrag = 0;
+    _historyDrag = 0;
     _tuiWheel = 0;
     _longPressTimer?.cancel();
     _longPressPoint = event.position;
@@ -131,6 +134,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _onTuiPointerUp(PointerEvent event) {
     if (_tuiPointers > 0) _tuiPointers--;
     _tuiDrag = 0;
+    _historyDrag = 0;
     _longPressTimer?.cancel();
     _showNativeSelectionMenu();
   }
@@ -141,6 +145,22 @@ class _TerminalScreenState extends State<TerminalScreen> {
     }
     if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
     if (_session.terminalController.selection != null) return;
+
+    if (_historyMode) {
+      _historyDrag += event.delta.dy;
+      while (_historyDrag.abs() >= 26) {
+        final up = _historyDrag < 0;
+        _session.sendKeyBarKey(up ? 'up' : 'down');
+        _historyDrag += up ? 26 : -26;
+      }
+      // Keep the prompt at the bottom: history navigation must not turn into
+      // a local scrollback drag.
+      if (_terminalScroll.hasClients) {
+        _terminalScroll.jumpTo(_terminalScroll.position.maxScrollExtent);
+      }
+      return;
+    }
+
     if (!_shouldPageScroll(_session.terminal)) return;
     final step = _tuiStep(touch: true);
     _tuiDrag += event.delta.dy;
@@ -460,6 +480,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 _TipRow(icon: Icons.touch_app_outlined, text: 'Tap the terminal to type with the system keyboard. The key bar above the keyboard has Esc, Tab, Ctrl, Alt, arrows and Enter.'),
                 _TipRow(icon: Icons.keyboard_alt_outlined, text: 'Use the sticky modifiers in the key bar for shortcuts like Ctrl+C, Ctrl+D or Alt+arrow.'),
                 _TipRow(icon: Icons.exit_to_app_rounded, text: 'If a command opens a pager (the “Lines … (END)” screen), press q to exit. Add q to the key bar in Settings → Terminal → Key bar.'),
+                _TipRow(icon: Icons.history_rounded, text: 'Swipe normally to scroll the buffer. Tap the clock icon in the key bar to switch to history mode: swipe up/down to recall previous commands, then tap it again to go back to scrolling.'),
                 SectionLabel('Select and copy'),
                 _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press a word to select it. Drag the blue handles to extend the selection.'),
                 _TipRow(icon: Icons.content_copy_rounded, text: 'The selection bar offers Copy, Paste, Select All and AI. Copy also works from the clipboard button at the top.'),
@@ -1128,6 +1149,17 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   onQuickCommands: () => showQuickCommands(context, session),
                   onExtendedKeys: () => showExtendedKeys(context, session),
                   onAttach: _attachFile,
+                  historyMode: _historyMode,
+                  onToggleHistory: () {
+                    setState(() => _historyMode = !_historyMode);
+                    showToast(
+                      context,
+                      _historyMode
+                          ? 'History mode: swipe up/down to recall commands'
+                          : 'Scroll mode: swipe to read the buffer',
+                      icon: Icons.history_rounded,
+                    );
+                  },
                 ),
               if (session.isConnected)
                 Container(

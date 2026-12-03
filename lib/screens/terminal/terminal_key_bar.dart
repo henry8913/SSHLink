@@ -17,6 +17,8 @@ class TerminalKeyBar extends StatelessWidget {
     required this.onQuickCommands,
     required this.onExtendedKeys,
     required this.onAttach,
+    required this.historyMode,
+    required this.onToggleHistory,
   });
 
   final TerminalTheme theme;
@@ -30,6 +32,8 @@ class TerminalKeyBar extends StatelessWidget {
   final VoidCallback onQuickCommands;
   final VoidCallback onExtendedKeys;
   final VoidCallback onAttach;
+  final bool historyMode;
+  final VoidCallback onToggleHistory;
 
   static const _labels = <String, String>{
     'esc': 'esc',
@@ -83,6 +87,14 @@ class TerminalKeyBar extends StatelessWidget {
             tooltip: 'Attach file',
             theme: theme,
             onTap: onAttach,
+          ),
+          const SizedBox(width: 3),
+          _BarAction(
+            icon: Icons.history_rounded,
+            tooltip: historyMode ? 'History mode on' : 'History mode',
+            theme: theme,
+            onTap: onToggleHistory,
+            highlight: historyMode,
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -207,12 +219,14 @@ class _BarAction extends StatelessWidget {
     required this.tooltip,
     required this.theme,
     required this.onTap,
+    this.highlight = false,
   });
 
   final IconData icon;
   final String tooltip;
   final TerminalTheme theme;
   final VoidCallback onTap;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +238,7 @@ class _BarAction extends StatelessWidget {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 28, height: 34),
       iconSize: 16.5,
-      icon: Icon(icon, color: theme.foreground.withValues(alpha: 0.65)),
+      icon: Icon(icon, color: highlight ? theme.cursor : theme.foreground.withValues(alpha: 0.65)),
     );
   }
 }
