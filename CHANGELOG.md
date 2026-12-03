@@ -52,7 +52,7 @@ All notable changes to SSHLink are documented here. The format follows
 - Lo scroll del terminale non viene più convertito in PgUp/PgDn su una shell normale: si scorre davvero lo storico locale; i tasti pagina restano solo per le TUI a schermo intero
 - Modalità History nel key bar: swipe up/down per richiamare i comandi precedenti senza perdere lo scroll normale
 - tmux viene avviato senza alternate screen (`terminal-overrides`), così lo scroll usa lo scrollback locale come nella demo e non serve la copy-mode che cattura la tastiera
-- Il terminale riprende sempre il focus al tocco e al rientro in app: cursore visibile e digitazione immediata
+- Lo scroll non apre più la tastiera: si apre solo con l'icona tastiera o toccando un campo di testo; al tap sul terminale resta il comportamento standard
 - La demo sandbox conta come sessione attiva per le notifiche: uscendo dall'app si riceve la stessa notifica di un host reale
 - L'help e gli output multiriga della demo usano CRLF, quindi restano incolonnati a sinistra
 - Output demo: ogni riga viene normalizzata in CRLF, quindi help e riepiloghi restano incolonnati a sinistra

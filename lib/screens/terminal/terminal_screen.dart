@@ -49,7 +49,7 @@ class TerminalScreen extends StatefulWidget {
   State<TerminalScreen> createState() => _TerminalScreenState();
 }
 
-class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObserver {
+class _TerminalScreenState extends State<TerminalScreen> {
   late TerminalSession _session;
   final FocusNode _focusNode = FocusNode();
   final ScrollController _terminalScroll = ScrollController();
@@ -80,7 +80,6 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     _session = widget.session;
-    WidgetsBinding.instance.addObserver(this);
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
@@ -94,17 +93,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      Future<void>.delayed(const Duration(milliseconds: 350), () {
-        if (mounted) _focusNode.requestFocus();
-      });
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _selectionRefresh?.cancel();
     _longPressTimer?.cancel();
     _session.terminalController.removeListener(_onSelectionChanged);
@@ -125,7 +114,6 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
   }
 
   void _onTuiPointerDown(PointerDownEvent event) {
-    _focusNode.requestFocus();
     _tuiPointers++;
     _tuiDrag = 0;
     _historyDrag = 0;
@@ -508,6 +496,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                 _TipRow(icon: Icons.keyboard_alt_outlined, text: 'Use the sticky modifiers in the key bar for shortcuts like Ctrl+C, Ctrl+D or Alt+arrow.'),
                 _TipRow(icon: Icons.exit_to_app_rounded, text: 'If a command opens a pager (the “Lines … (END)” screen), press q to exit. Add q to the key bar in Settings → Terminal → Key bar.'),
                 _TipRow(icon: Icons.history_rounded, text: 'Swipe normally to scroll the buffer. Tap the clock icon in the key bar to switch to history mode: swipe up/down to recall previous commands, then tap it again to go back to scrolling.'),
+                _TipRow(icon: Icons.keyboard_rounded, text: 'Scrolling never opens the keyboard. Tap the keyboard icon in the key bar to type, or tap a text field.'),
                 SectionLabel('Select and copy'),
                 _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press a word to select it. Drag the blue handles to extend the selection.'),
                 _TipRow(icon: Icons.content_copy_rounded, text: 'The selection bar offers Copy, Paste, Select All and AI. Copy also works from the clipboard button at the top.'),
@@ -1010,6 +999,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
       FocusManager.instance.primaryFocus?.unfocus();
     } else {
       _focusNode.requestFocus();
+      _terminalViewKey.currentState?.requestKeyboard();
     }
     if (context.read<AppState>().settings.hapticsEnabled) {
       HapticFeedback.selectionClick();
