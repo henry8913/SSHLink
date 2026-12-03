@@ -115,7 +115,6 @@ class SessionsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 18),
                 ],
                 const SizedBox(height: 20),
                 const SectionLabel('Pro tools'),
@@ -178,6 +177,7 @@ class SessionsScreen extends StatelessWidget {
                   ),
                 ),
                 if (recent.isNotEmpty) ...[
+                  const SizedBox(height: 24),
                   SectionLabel('Recently used', trailing: Text('${recent.length}', style: TextStyle(fontFamily: 'Manrope', fontSize: 12, color: c.tertiaryText))),
                   AppCard(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

@@ -137,18 +137,27 @@ class _SftpScreenState extends State<SftpScreen> {
   }
 
   Future<void> _download(RemoteEntry entry) async {
+    File? temp;
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory('${docs.path}/SSHLink Downloads');
-      if (!await dir.exists()) await dir.create(recursive: true);
-      final temp = await _sftp!.downloadToCache(entry.path, entry.name);
-      final target = '${dir.path}/${entry.name}';
-      await temp.copy(target);
-      if (mounted) {
-        showToast(context, 'Saved to SSHLink Downloads/${entry.name}', icon: Icons.download_done_rounded);
-      }
+      temp = await _sftp!.downloadToCache(entry.path, entry.name);
+      final uri = await FilePicker.saveFile(
+        dialogTitle: 'Save ${entry.name}',
+        fileName: entry.name,
+        bytes: await temp.readAsBytes(),
+        mimeType: 'application/octet-stream',
+      );
+      if (!mounted) return;
+      showToast(
+        context,
+        uri == null ? 'Download cancelled' : 'Saved ${entry.name}',
+        icon: uri == null ? Icons.info_outline_rounded : Icons.download_done_rounded,
+      );
     } catch (error) {
       if (mounted) showToast(context, 'Download failed: $error', icon: Icons.error_outline_rounded, error: true);
+    } finally {
+      try {
+        await temp?.delete();
+      } catch (_) {}
     }
   }
 

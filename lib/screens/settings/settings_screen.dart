@@ -18,6 +18,7 @@ import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
 import '../pro/pro_paywall_screen.dart';
 import '../terminal/terminal_screen.dart';
+import '../terminal/terminal_tips_sheet.dart';
 import 'about_screen.dart';
 import 'ai_settings_screen.dart';
 import 'app_lock_settings_screen.dart';
@@ -142,6 +143,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
                 const SectionLabel('Security'),
                 AppCard(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -408,6 +410,29 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
+                const SectionLabel('Help'),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: Column(
+                    children: [
+                      AppSelectRow<String>(
+                        title: 'Terminal tips',
+                        subtitle: 'Gestures, selection, AI, sessions and files',
+                        valueLabel: 'Open',
+                        icon: Icons.help_outline_rounded,
+                        onTap: () => showTerminalTips(context),
+                      ),
+                      AppSelectRow<String>(
+                        title: 'Keyboard shortcuts',
+                        subtitle: 'Hardware keyboard on desktop and iPad',
+                        valueLabel: 'View',
+                        icon: Icons.keyboard_outlined,
+                        divider: false,
+                        onTap: () => showKeyboardShortcuts(context),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 20),
                 const SectionLabel('About'),
                 AppCard(
@@ -420,13 +445,6 @@ class SettingsScreen extends StatelessWidget {
                         valueLabel: '',
                         icon: Icons.info_outline_rounded,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
-                      ),
-                      AppSelectRow<String>(
-                        title: 'Keyboard shortcuts',
-                        subtitle: 'Desktop keys and gestures',
-                        valueLabel: '',
-                        icon: Icons.keyboard_command_key_rounded,
-                        onTap: () => showKeyboardShortcuts(context),
                       ),
                       AppSelectRow<String>(
                         title: 'Open source licences',

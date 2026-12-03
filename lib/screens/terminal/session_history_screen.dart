@@ -1,6 +1,8 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
@@ -56,22 +58,33 @@ class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
         .join('\n');
   }
 
-  Future<void> _share() async {
+  Future<void> _save() async {
     final text = _filtered;
     if (text.isEmpty) {
-      showToast(context, 'Nothing to share', icon: Icons.info_outline_rounded);
+      showToast(context, 'Nothing to save', icon: Icons.info_outline_rounded);
       return;
     }
-    final box = context.findRenderObject() as RenderBox?;
-    await SharePlus.instance.share(
-      ShareParams(
-        text: text,
-        subject: '${widget.session.host.displayName} history',
-        sharePositionOrigin: box == null
-            ? null
-            : box.localToGlobal(Offset.zero) & box.size,
-      ),
-    );
+    final slug = widget.session.host.displayName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    try {
+      final uri = await FilePicker.saveFile(
+        dialogTitle: 'Save session history',
+        fileName: 'sshlink-${slug.isEmpty ? 'history' : slug}-$date.txt',
+        bytes: Uint8List.fromList(utf8.encode(text)),
+        mimeType: 'text/plain',
+      );
+      if (!mounted) return;
+      showToast(
+        context,
+        uri == null ? 'Save cancelled' : 'History saved',
+        icon: uri == null ? Icons.info_outline_rounded : Icons.check_rounded,
+      );
+    } catch (error) {
+      if (mounted) showToast(context, 'Save failed: $error', icon: Icons.error_outline_rounded, error: true);
+    }
   }
 
   @override
@@ -100,10 +113,10 @@ class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
                 ),
                 const SizedBox(width: 8),
                 CircleIconButton(
-                  icon: Icons.ios_share_rounded,
+                  icon: Icons.save_alt_rounded,
                   size: 40,
-                  tooltip: 'Share history',
-                  onPressed: _text == null ? null : _share,
+                  tooltip: 'Save history',
+                  onPressed: _text == null ? null : _save,
                 ),
               ],
             ),

@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/fonts/font_catalog.dart';
 import '../../core/theme/app_colors.dart';
@@ -163,13 +164,24 @@ class _CustomThemeScreenState extends State<CustomThemeScreen> {
       }
     }
 
-    Future<void> shareTheme() async {
-      final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(ShareParams(
-        text: encodeCustomThemeJson(settings.customTerminalColors),
-        subject: 'SSHLink theme',
-        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-      ));
+    Future<void> exportTheme() async {
+      final json = encodeCustomThemeJson(settings.customTerminalColors);
+      try {
+        final uri = await FilePicker.saveFile(
+          dialogTitle: 'Save SSHLink theme',
+          fileName: 'sshlink-theme.json',
+          bytes: Uint8List.fromList(utf8.encode(json)),
+          mimeType: 'application/json',
+        );
+        if (!context.mounted) return;
+        showToast(
+          context,
+          uri == null ? 'Export cancelled' : 'Theme exported',
+          icon: uri == null ? Icons.info_outline_rounded : Icons.check_rounded,
+        );
+      } catch (error) {
+        if (context.mounted) showToast(context, 'Export failed: $error', icon: Icons.error_outline_rounded, error: true);
+      }
     }
 
     return Scaffold(
@@ -315,9 +327,9 @@ class _CustomThemeScreenState extends State<CustomThemeScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: shareTheme,
-                            icon: const Icon(Icons.ios_share_rounded, size: 18),
-                            label: const Text('Share'),
+                            onPressed: exportTheme,
+                            icon: const Icon(Icons.save_alt_rounded, size: 18),
+                            label: const Text('Export'),
                           ),
                         ),
                       ],

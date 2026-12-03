@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
@@ -209,7 +208,6 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       return;
     }
     final content = exportSshConfig(app.hosts);
-    final box = context.findRenderObject() as RenderBox?;
     try {
       final uri = await FilePicker.saveFile(
         fileName: 'sshlink-config',
@@ -217,15 +215,12 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         mimeType: 'text/plain',
         dialogTitle: 'Save SSH config',
       );
-      if (uri == null) {
-        await SharePlus.instance.share(ShareParams(
-          text: content,
-          subject: 'SSHLink SSH config',
-          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        ));
-      } else if (mounted) {
-        showToast(context, 'SSH config exported', icon: Icons.check_rounded);
-      }
+      if (!mounted) return;
+      showToast(
+        context,
+        uri == null ? 'Export cancelled' : 'SSH config exported',
+        icon: uri == null ? Icons.info_outline_rounded : Icons.check_rounded,
+      );
     } catch (error) {
       if (mounted) showToast(context, 'Export failed: $error', icon: Icons.error_outline_rounded, error: true);
     }

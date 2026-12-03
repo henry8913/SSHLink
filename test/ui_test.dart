@@ -21,6 +21,7 @@ import 'package:sshlink/screens/forwards/forward_editor_screen.dart';
 import 'package:sshlink/screens/settings/data_settings_screen.dart';
 import 'package:sshlink/screens/settings/about_screen.dart';
 import 'package:sshlink/screens/settings/appearance_screen.dart';
+import 'package:sshlink/screens/settings/settings_screen.dart';
 import 'package:sshlink/screens/settings/terminal_settings_screen.dart';
 import 'package:sshlink/screens/settings/ai_settings_screen.dart';
 import 'package:sshlink/screens/lock/app_lock_gate.dart';
@@ -733,6 +734,52 @@ void main() {
     expect(find.text('Annuale'), findsOneWidget);
     expect(find.textContaining('4,99'), findsWidgets);
     expect(find.textContaining('44,99'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings help sheets close back to settings', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SettingsScreen(showBack: true)),
+                ),
+                child: const Text('open settings'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open settings'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Terminal tips'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Terminal tips'));
+    await _settle(tester);
+    expect(find.byTooltip('Close'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('About SSHLink'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('About SSHLink'));
+    await _settle(tester);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
