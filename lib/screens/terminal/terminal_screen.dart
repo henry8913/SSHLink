@@ -289,6 +289,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.auto_awesome_rounded,
           onTap: () => showAiCommandSheet(context, session),
         ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: 'Enable persistent sessions',
+            subtitle: 'Manual fallback if automatic setup is unavailable on this host',
+            icon: Icons.layers_outlined,
+            onTap: () => _setupPersistentSession(session),
+          ),
         ActionSheetItem(
           label: 'Session tools',
           subtitle: 'Snippets, history, keys and theme',
@@ -375,6 +382,26 @@ class _TerminalScreenState extends State<TerminalScreen> {
       cancelLabel: 'Close',
     );
     if (mounted) _focusNode.requestFocus();
+  }
+
+  Future<void> _setupPersistentSession(TerminalSession session) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Enable persistent sessions?',
+      message: 'SSHLink will install tmux on ${session.host.displayName} using the system package manager. The terminal will ask for the sudo password if needed. After installation the shell restarts inside tmux and survives disconnects.',
+      confirmLabel: 'Install tmux',
+    );
+    if (!confirmed || !mounted) return;
+    const script = "if ! command -v tmux >/dev/null 2>&1; then "
+        "if command -v apt-get >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y tmux; "
+        "elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y tmux; "
+        "elif command -v pacman >/dev/null 2>&1; then sudo pacman -S --noconfirm tmux; "
+        "elif command -v apk >/dev/null 2>&1; then sudo apk add tmux; "
+        "else echo 'No supported package manager. Install tmux manually.'; fi; fi; "
+        "if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s sshlink; fi";
+    session.sendCommand(script, recordHistory: false);
+    showToast(context, 'Follow the tmux installation in the terminal', icon: Icons.layers_outlined);
+    _focusNode.requestFocus();
   }
 
   Future<void> _showTextSize() async {

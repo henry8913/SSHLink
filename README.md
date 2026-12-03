@@ -39,7 +39,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **AI opzionale** — genera comandi dal linguaggio naturale con la tua API key; nessuna esecuzione automatica
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
-- **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente
+- **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
 
 ## Su desktop
 
@@ -73,6 +73,14 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - API key cifrata nel vault e nessun server SSHLink
 - rischio evidenziato, comando da copiare, inserire o salvare come snippet
 - nessuna esecuzione automatica e nessun output del terminale inviato al provider
+
+**Sessioni persistenti**
+- al rientro l'app riconnette tutte le tab aperte e rientra nella stessa shell remota
+- su Linux e macOS SSHLink prepara tmux da solo in `~/.sshlink/bin/tmux` alla prima connessione, senza sudo, senza package manager e senza configurazione manuale
+- se tmux è già installato sul server viene usato quello, senza caricare nulla
+- directory corrente, installazioni e CLI (per esempio un LLM) restano attivi durante il blocco dello schermo
+- alla riapertura dell'app le tab salvate vengono ricreate e riconnesse
+- i server Windows non hanno un multiplexer equivalente: la tab viene riconnessa, ma i processi avviati nella shell precedente non possono sopravvivere
 
 **File, rete e automazione**
 - libreria di comandi pronta per Linux, macOS e Windows, con filtri per piattaforma e categoria
@@ -247,7 +255,7 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 34 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 36 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |
@@ -307,3 +315,7 @@ e un'identità visiva diversi.
 I font inclusi sono Manrope (SIL OFL) e JetBrains Mono (SIL OFL); Flutter, DartSSH2
 e xterm.dart mantengono le proprie licenze, visibili in Settings → Open source
 licences.
+
+Le build statiche di tmux usate per le sessioni persistenti provengono da
+[tmux/tmux-builds](https://github.com/tmux/tmux-builds) e sono distribuite con licenza
+ISC; i testi delle licenze sono in `assets/tmux/`.

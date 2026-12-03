@@ -17,6 +17,7 @@ All notable changes to SSHLink are documented here. The format follows
 - Le password e gli input nascosti non vengono salvati nella cronologia; le voci si possono eliminare singolarmente
 - Notifica locale quando una sessione SSH resta aperta in background
 - Le tab SSH aperte vengono salvate e ripristinate al riavvio, con riconnessione automatica al rientro
+- tmux viene preparato automaticamente su Linux e macOS (build statica in `~/.sshlink/bin`), così al rientro si ritrova la stessa shell con i processi ancora attivi, senza installare nulla sul server
 - Decodifica UTF-8 in streaming per output remoto con caratteri multibyte
 
 ### Changed

@@ -1,10 +1,14 @@
+import 'dart:io' show gzip;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sshlink/core/theme/app_theme.dart';
 import 'package:sshlink/core/theme/terminal_themes.dart';
 import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
+import 'package:sshlink/ssh/tmux_provisioner.dart';
 import 'package:sshlink/core/theme/app_colors.dart';
 import 'package:sshlink/core/widgets/ui.dart';
 import 'package:sshlink/data/models/app_settings.dart';
@@ -16,6 +20,8 @@ import 'package:sshlink/ssh/key_tools.dart';
 import 'package:xterm/xterm.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('terminal themes', () {
     test('system palette follows brightness and answers OSC colour queries', () {
       expect(
@@ -119,6 +125,33 @@ Host *
       expect(looksLikePasswordPrompt('New password: '), isTrue);
       expect(looksLikePasswordPrompt(r'user@host:~$ '), isFalse);
       expect(looksLikePasswordPrompt('password: example output'), isFalse);
+    });
+  });
+
+  group('tmux provisioning', () {
+    test('ships a runnable build for each asset', () async {
+      for (final asset in const [
+        'assets/tmux/tmux-linux-arm64.gz',
+        'assets/tmux/tmux-linux-x86_64.gz',
+        'assets/tmux/tmux-macos-arm64.gz',
+        'assets/tmux/tmux-macos-x86_64.gz',
+      ]) {
+        final raw = await rootBundle.load(asset);
+        final bytes = gzip.decode(raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes));
+        expect(bytes.length, greaterThan(1000000));
+        final magic = String.fromCharCodes(bytes.take(4));
+        expect(magic == '\x7fELF' || bytes[0] == 0xCF || magic.startsWith('\x7fELF'), isTrue);
+      }
+    });
+
+    test('matches a bundled build for every supported platform', () {
+      expect(TmuxProvisioner.assetForPlatform('Linux', 'x86_64'), 'assets/tmux/tmux-linux-x86_64.gz');
+      expect(TmuxProvisioner.assetForPlatform('Linux', 'aarch64'), 'assets/tmux/tmux-linux-arm64.gz');
+      expect(TmuxProvisioner.assetForPlatform('Linux', 'arm64'), 'assets/tmux/tmux-linux-arm64.gz');
+      expect(TmuxProvisioner.assetForPlatform('Darwin', 'arm64'), 'assets/tmux/tmux-macos-arm64.gz');
+      expect(TmuxProvisioner.assetForPlatform('Darwin', 'x86_64'), 'assets/tmux/tmux-macos-x86_64.gz');
+      expect(TmuxProvisioner.assetForPlatform('Windows', 'AMD64'), isNull);
+      expect(TmuxProvisioner.assetForPlatform('Linux', 'armv7l'), isNull);
     });
   });
 

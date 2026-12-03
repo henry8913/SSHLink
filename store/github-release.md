@@ -20,6 +20,7 @@ Android, macOS, Windows e Linux.
 - Import degli host da `~/.ssh/config`
 - Blocco app con Face ID, Touch ID o PIN e auto-lock
 - Notifica locale per sessioni SSH attive in background
+- Sessioni persistenti: al rientro l'app riconnette tutte le tab e ritrova la stessa shell, con tmux preparato automaticamente su Linux e macOS
 - Demo sandbox utilizzabile senza un server
 
 ## Download

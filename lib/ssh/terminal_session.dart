@@ -14,6 +14,7 @@ import 'forward_manager.dart';
 import 'device_info_service.dart';
 import 'sftp_service.dart';
 import 'terminal_privacy.dart';
+import 'tmux_provisioner.dart';
 import 'session_prompts.dart';
 
 enum SessionStatus {
@@ -27,6 +28,8 @@ enum SessionStatus {
 }
 
 class TerminalSession extends ChangeNotifier {
+  static bool _tmuxNoteShown = false;
+
   TerminalSession({
     required this.host,
     required this.state,
@@ -172,6 +175,14 @@ class TerminalSession extends ChangeNotifier {
       status = SessionStatus.authenticating;
       _notify();
 
+      var tmux = const TmuxSetup();
+      if (settings.persistWithTmux) {
+        tmux = await TmuxProvisioner.prepare(
+          client,
+          log: (message) => terminal.write('\r\n\x1b[38;5;244m[SSHLink] $message\x1b[0m\r\n'),
+        ).timeout(const Duration(seconds: 120), onTimeout: () => const TmuxSetup(note: 'Persistent sessions timed out.'));
+      }
+
       final shell = await client.shell(
         pty: SSHPtyConfig(
           type: 'xterm-256color',
@@ -201,9 +212,12 @@ class TerminalSession extends ChangeNotifier {
       _notify();
       await state.markConnected(host.id);
 
-      _writeEnvironmentAndStartup();
+      _writeEnvironmentAndStartup(tmux: tmux);
+      if (tmux.note != null && !_tmuxNoteShown) {
+        _tmuxNoteShown = true;
+        terminal.write('\r\n\x1b[38;5;244m[SSHLink] ${tmux.note}\x1b[0m\r\n');
+      }
       _startAutoForwards();
-      unawaited(_checkTmuxAvailable());
       unawaited(_detectDeviceInfo(client));
     } catch (error) {
       _teardown();
@@ -218,24 +232,6 @@ class TerminalSession extends ChangeNotifier {
           }
         });
       }
-    }
-  }
-
-  Future<void> _checkTmuxAvailable() async {
-    if (isDemo || !settings.persistWithTmux) return;
-    final client = _client;
-    if (client == null) return;
-    try {
-      final output = await client
-          .run('command -v tmux >/dev/null 2>&1 && echo yes || echo no')
-          .timeout(const Duration(seconds: 6));
-      final answer = utf8.decode(output, allowMalformed: true).trim();
-      if (answer == 'no' && isConnected) {
-        terminal.write('\r\n\x1b[33m[SSHLink] tmux is not installed on this host. '
-            'Remote sessions will not survive a disconnect. Install it with: sudo apt install tmux\x1b[0m\r\n');
-      }
-    } catch (_) {
-      // Detection is best effort.
     }
   }
 
@@ -277,7 +273,7 @@ class TerminalSession extends ChangeNotifier {
     }
   }
 
-  void _writeEnvironmentAndStartup() {
+  void _writeEnvironmentAndStartup({TmuxSetup tmux = const TmuxSetup()}) {
     final env = host.environment;
     final commands = <String>[];
     for (final entry in env.entries) {
@@ -290,8 +286,8 @@ class TerminalSession extends ChangeNotifier {
     if (startup.isNotEmpty) {
       commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
     }
-    if (settings.persistWithTmux) {
-      commands.add('if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s sshlink; fi');
+    if (settings.persistWithTmux && tmux.command != null) {
+      commands.add('exec ${tmux.command} new -A -s sshlink');
     }
     if (commands.isEmpty) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
