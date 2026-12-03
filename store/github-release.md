@@ -22,7 +22,9 @@ Android, macOS, Windows e Linux.
 - Notifica locale per sessioni SSH attive in background
 - Sessioni persistenti: al rientro l'app riconnette tutte le tab e ritrova la stessa shell, con tmux preparato automaticamente su Linux e macOS
 - Selezione del testo con pressione prolungata, maniglie e barra Copia
-- Suggerimenti di comandi da cronologia, snippet e libreria mentre si scrive
+- Suggerimenti di comandi da cronologia, snippet, libreria e dizionario mentre si scrive
+- Allegati da fotocamera, foto o documenti con i picker nativi
+- Menu di sistema iOS Copy/Paste/Select All sulla selezione del terminale
 - Demo sandbox utilizzabile senza un server
 
 ## Download

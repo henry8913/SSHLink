@@ -7,6 +7,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
+import '../../platform/system_settings.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
@@ -170,6 +171,7 @@ class SettingsScreen extends StatelessWidget {
                         },
                         icon: Icons.notifications_active_outlined,
                       ),
+                      if (settings.sessionNotifications) const _NotificationPermissionRow(),
                       AppSelectRow<String>(
                         title: 'Test notification',
                         subtitle: 'Check permissions and lock-screen delivery',
@@ -426,4 +428,49 @@ Future<void> showKeyboardShortcuts(BuildContext context) {
       );
     },
   );
+}
+
+
+class _NotificationPermissionRow extends StatefulWidget {
+  const _NotificationPermissionRow();
+
+  @override
+  State<_NotificationPermissionRow> createState() => _NotificationPermissionRowState();
+}
+
+class _NotificationPermissionRowState extends State<_NotificationPermissionRow> {
+  bool? _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final value = await NotificationService.notificationsEnabled();
+    if (mounted) setState(() => _enabled = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = _enabled;
+    return AppSelectRow<String>(
+      title: 'Notification permission',
+      subtitle: enabled == null
+          ? 'Checking…'
+          : enabled
+              ? 'Allowed by the system'
+              : 'Off in system settings. Tap to enable.',
+      valueLabel: enabled == null ? '' : enabled ? 'On' : 'Open',
+      icon: enabled == false ? Icons.notifications_off_outlined : Icons.verified_outlined,
+      onTap: () async {
+        if (enabled == false) {
+          await SystemSettings.openAppSettings();
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+        }
+        if (mounted) await _check();
+      },
+    );
+  }
 }

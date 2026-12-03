@@ -26,6 +26,10 @@ All notable changes to SSHLink are documented here. The format follows
 - Pulsante Copia/Incolla sempre visibile nell'header del terminale, con Copia selezione, Seleziona tutto e Incolla
 - Le notifiche di sessione includono anche le tab aperte non più connesse, vengono richieste al primo collegamento e sono attive di default
 - Testi selezionabili nella scheda Connection info, per copiare IP, hostname e comandi
+- Su iOS la selezione del terminale apre il vero menu di sistema con Copy, Paste e Select All
+- Allegati con fotocamera, libreria foto o documenti tramite i picker nativi, come nelle app di messaggistica
+- Suggerimenti ampliati con un dizionario dei comandi più comuni, oltre a cronologia, snippet e libreria
+- Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
 ### Changed
 

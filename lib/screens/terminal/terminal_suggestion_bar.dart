@@ -5,6 +5,7 @@ import 'package:xterm/xterm.dart' show TerminalTheme;
 
 import '../../data/app_state.dart';
 import '../../data/starter_commands.dart';
+import '../../ssh/command_dictionary.dart';
 import '../../ssh/command_suggestions.dart';
 import '../../ssh/terminal_session.dart';
 
@@ -108,6 +109,7 @@ class _TerminalSuggestionBarState extends State<TerminalSuggestionBar> {
           CommandSuggestion(command: snippet.command, description: snippet.name, source: 'snippet'),
       for (final command in starterCommands)
         CommandSuggestion(command: command.command, description: command.description),
+      for (final command in commonCommands) CommandSuggestion(command: command),
     ];
   }
 }

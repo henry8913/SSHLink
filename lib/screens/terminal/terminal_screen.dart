@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' hide CursorStyle;
 
 import '../../core/theme/app_colors.dart';
+import '../../platform/native_edit_menu.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/terminal_themes.dart';
 import '../../core/widgets/sheets.dart';
@@ -17,12 +19,14 @@ import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../data/models/app_settings.dart';
 import '../../ssh/session_manager.dart';
+import '../../ssh/sftp_service.dart';
 import '../../ssh/terminal_session.dart';
 import '../forwards/forwards_screen.dart';
 import '../hosts/connection_info_sheet.dart';
 import '../hosts/host_editor_screen.dart';
 import '../sftp/sftp_screen.dart';
 import 'ai_command_sheet.dart';
+import 'attach_sheet.dart';
 import 'extended_keys_sheet.dart';
 import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
@@ -45,6 +49,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final GlobalKey<TerminalViewState> _terminalViewKey = GlobalKey<TerminalViewState>();
   bool _keyBarVisible = true;
   bool _hadSelection = false;
+  bool _nativeSelectionMenu = Platform.isIOS;
+  Timer? _longPressTimer;
+  Offset? _longPressPoint;
   Timer? _ticker;
 
   // Fallback for full-screen TUIs (htop, ...) that do not enable
@@ -62,6 +69,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
+    _session.terminal.addListener(_onTerminalContentChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -73,6 +81,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   @override
   void dispose() {
     _session.terminalController.removeListener(_onSelectionChanged);
+    _session.terminal.removeListener(_onTerminalContentChanged);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _ticker?.cancel();
@@ -92,14 +101,30 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _tuiPointers++;
     _tuiDrag = 0;
     _tuiWheel = 0;
+    _longPressTimer?.cancel();
+    _longPressPoint = event.position;
+    // A long press on an empty cell has no word to select, so offer Paste and
+    // Select All there, like the system menu in a text field.
+    if (Platform.isIOS && _nativeSelectionMenu) {
+      _longPressTimer = Timer(const Duration(milliseconds: 560), () {
+        final point = _longPressPoint;
+        if (point == null || _session.terminalController.selection != null) return;
+        _showNativeMenuAt(point, hasSelection: false);
+      });
+    }
   }
 
   void _onTuiPointerUp(PointerEvent event) {
     if (_tuiPointers > 0) _tuiPointers--;
     _tuiDrag = 0;
+    _longPressTimer?.cancel();
+    _showNativeSelectionMenu();
   }
 
   void _onTuiPointerMove(PointerMoveEvent event) {
+    if (_longPressPoint != null && (event.position - _longPressPoint!).distance > 12) {
+      _longPressTimer?.cancel();
+    }
     if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
     if (_session.terminalController.selection != null) return;
     if (!_shouldPageScroll(_session.terminal)) return;
@@ -146,6 +171,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _switchTo(TerminalSession session) {
     _session.terminalController.removeListener(_onSelectionChanged);
+    _session.terminal.removeListener(_onTerminalContentChanged);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _session.ctrlActive = false;
@@ -156,6 +182,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
+    _session.terminal.addListener(_onTerminalContentChanged);
     _hadSelection = _session.terminalController.selection != null;
     context.read<SessionManager>().activate(session.id);
     _focusNode.requestFocus();
@@ -191,36 +218,51 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
     final start = positionOf(range.begin);
     final end = positionOf(range.end);
-    return _selectionWidgets(theme, start, end, render.lineHeight);
+    return _selectionWidgets(theme, start, end, render.lineHeight, area.size, showBar: true);
   }
 
-  List<Widget> _selectionWidgets(TerminalTheme theme, Offset start, Offset end, double lineHeight) {
+  List<Widget> _selectionWidgets(
+    TerminalTheme theme,
+    Offset start,
+    Offset end,
+    double lineHeight,
+    Size areaSize, {
+    required bool showBar,
+  }) {
+    final below = start.dy < 58;
+    final top = below
+        ? (start.dy + lineHeight + 8).clamp(4.0, (areaSize.height - 54).clamp(4.0, double.infinity))
+        : (start.dy - 52).clamp(4.0, (areaSize.height - 54).clamp(4.0, double.infinity));
+    final handles = <Widget>[
+      _handle(isStart: true, position: Offset(start.dx, start.dy + lineHeight - 2), theme: theme),
+      _handle(isStart: false, position: Offset(end.dx, end.dy + lineHeight - 2), theme: theme),
+    ];
+    if (!showBar) return handles;
     return [
       Positioned(
-        top: 6,
-        left: 6,
-        right: 6,
-        child: Align(
-          alignment: Alignment.topCenter,
+        top: top,
+        left: 0,
+        right: 0,
+        child: Center(
           child: Material(
-            color: theme.background.withValues(alpha: 0.97),
-            elevation: 8,
-            borderRadius: BorderRadius.circular(12),
+            color: const Color(0xF21C1C1E),
+            elevation: 12,
+            borderRadius: BorderRadius.circular(11),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.foreground.withValues(alpha: 0.14)),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: theme.foreground, onTap: _copySelection),
-                  _SelectionAction(icon: Icons.paste_rounded, label: 'Paste', foreground: theme.foreground, onTap: _pasteClipboard),
-                  _SelectionAction(icon: Icons.select_all_rounded, label: 'All', foreground: theme.foreground, onTap: _selectAllText),
+                  _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: Colors.white, onTap: _copySelection),
+                  _SelectionAction(icon: Icons.paste_rounded, label: 'Paste', foreground: Colors.white, onTap: _pasteClipboard),
+                  _SelectionAction(icon: Icons.select_all_rounded, label: 'All', foreground: Colors.white, onTap: _selectAllText),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 18, color: theme.foreground.withValues(alpha: 0.7)),
+                    icon: Icon(Icons.close_rounded, size: 18, color: Colors.white.withValues(alpha: 0.75)),
                     onPressed: () => _session.terminalController.clearSelection(),
                   ),
                 ],
@@ -229,23 +271,23 @@ class _TerminalScreenState extends State<TerminalScreen> {
           ),
         ),
       ),
-      _handle(isStart: true, position: Offset(start.dx, start.dy + lineHeight / 2), theme: theme),
-      _handle(isStart: false, position: Offset(end.dx, end.dy + lineHeight / 2), theme: theme),
+      ...handles,
     ];
   }
 
   Widget _handle({required bool isStart, required Offset position, required TerminalTheme theme}) {
     return Positioned(
-      left: position.dx - 9,
-      top: position.dy - 9,
+      left: position.dx - 8,
+      top: position.dy - 8,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onPanUpdate: (details) => _dragSelectionHandle(isStart, details.globalPosition),
+        onPanEnd: (_) => _showNativeSelectionMenu(),
         child: Container(
-          width: 18,
-          height: 18,
+          width: 16,
+          height: 16,
           decoration: BoxDecoration(
-            color: theme.cursor,
+            color: const Color(0xFF0A84FF),
             shape: BoxShape.circle,
             border: Border.all(color: theme.background, width: 2),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 5)],
@@ -275,6 +317,51 @@ class _TerminalScreenState extends State<TerminalScreen> {
       buffer.createAnchorFromOffset(end),
       mode: SelectionMode.line,
     );
+  }
+
+  Future<void> _showNativeSelectionMenu() async {
+    if (!_nativeSelectionMenu || !Platform.isIOS) return;
+    final selection = _session.terminalController.selection;
+    if (selection == null) return;
+    final view = _terminalViewKey.currentState;
+    final area = _terminalAreaKey.currentContext?.findRenderObject();
+    if (view == null || area is! RenderBox || !area.hasSize || !view.renderTerminal.hasSize) return;
+    final render = view.renderTerminal;
+    final anchor = render.localToGlobal(render.getOffset(selection.normalized.begin));
+    await _showNativeMenuAt(anchor, hasSelection: true);
+  }
+
+  Future<void> _showNativeMenuAt(Offset anchor, {required bool hasSelection}) async {
+    final result = await NativeEditMenu.show(
+      position: anchor,
+      hasSelection: hasSelection,
+    );
+    if (!mounted) return;
+    if (result == null) {
+      setState(() => _nativeSelectionMenu = false);
+      return;
+    }
+    switch (result.action) {
+      case 'copy':
+        await _copySelection();
+      case 'selectAll':
+        _selectAllText();
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+        await _showNativeSelectionMenu();
+      case 'paste':
+        final text = result.text;
+        if (text != null && text.isNotEmpty) {
+          _session.terminal.paste(text);
+          _focusNode.requestFocus();
+          if (mounted) showToast(context, 'Pasted', icon: Icons.paste_rounded);
+        }
+    }
+  }
+
+  void _onTerminalContentChanged() {
+    // A running TUI can redraw or scroll the buffer while text is selected.
+    // Rebuild the handles so they keep following the painted highlight.
+    if (_session.terminalController.selection != null && mounted) setState(() {});
   }
 
   void _onSelectionChanged() {
@@ -322,6 +409,30 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session.terminal.paste(text);
     _focusNode.requestFocus();
     if (mounted) showToast(context, 'Pasted', icon: Icons.paste_rounded);
+  }
+
+  Future<void> _showTerminalTips() async {
+    await showAppSheet<void>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SheetHeader(title: 'Terminal tips', onClose: () => Navigator.pop(sheetContext)),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 26),
+            child: Column(
+              children: [
+                _TipRow(icon: Icons.touch_app_outlined, text: 'Tap the terminal to type with the system keyboard.'),
+                _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press to select text. On iPhone the system menu offers Copy, Paste and Select All.'),
+                _TipRow(icon: Icons.content_paste_rounded, text: 'The clipboard button at the top pastes right away. Hold it to copy or select all.'),
+                _TipRow(icon: Icons.attach_file_rounded, text: 'The paperclip opens Camera, Photos and Files, then inserts the uploaded path.'),
+                _TipRow(icon: Icons.auto_awesome_outlined, text: 'Suggestions appear above the keyboard. Tap one to complete the command.'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Opens the copy/paste actions from the terminal header, where they are
@@ -495,6 +606,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
           subtitle: 'Snippets, history, keys and theme',
           icon: Icons.widgets_outlined,
           onTap: () => showSessionTools(context, session),
+        ),
+        ActionSheetItem(
+          label: 'Terminal tips',
+          subtitle: 'Select, copy, paste and attach in a few taps',
+          icon: Icons.help_outline_rounded,
+          onTap: () => _showTerminalTips(),
         ),
         if (!session.isDemoSession)
           ActionSheetItem(
@@ -730,19 +847,30 @@ class _TerminalScreenState extends State<TerminalScreen> {
       showToast(context, 'Attach is available on a real SSH session', icon: Icons.info_outline_rounded, error: true);
       return;
     }
-    final files = await FilePicker.pickFiles();
-    if (files.isEmpty) return;
-    final sftp = await session.openSftp();
+    final source = await showAttachSourceSheet(context);
+    if (source == null || !mounted) return;
+    final attachments = await _pickAttachments(source);
+    if (attachments.isEmpty || !mounted) return;
+
+    SftpService sftp;
+    try {
+      sftp = await session.openSftp();
+    } catch (error) {
+      if (mounted) showToast(context, 'Cannot open SFTP: $error', icon: Icons.error_outline_rounded, error: true);
+      return;
+    }
+
     final inserted = <String>[];
-    for (final file in files) {
+    for (final file in attachments) {
       try {
         var localPath = file.path;
-        if (localPath == null) {
+        if (localPath == null && file.readBytes != null) {
           final dir = await getTemporaryDirectory();
           final temp = File('${dir.path}/${file.name}');
-          await temp.writeAsBytes(await file.readAsBytes(), flush: true);
+          await temp.writeAsBytes(await file.readBytes!(), flush: true);
           localPath = temp.path;
         }
+        if (localPath == null) continue;
         final remotePath = '/tmp/sshlink_${DateTime.now().millisecondsSinceEpoch}_${file.name}';
         await sftp.uploadFile(localPath, remotePath);
         inserted.add("'$remotePath'");
@@ -755,6 +883,30 @@ class _TerminalScreenState extends State<TerminalScreen> {
       if (mounted) showToast(context, inserted.length == 1 ? 'File uploaded · path inserted' : '${inserted.length} files uploaded', icon: Icons.attach_file_rounded);
     }
     _focusNode.requestFocus();
+  }
+
+  Future<List<_Attachment>> _pickAttachments(AttachSource source) async {
+    try {
+      if (source == AttachSource.files) {
+        final files = await FilePicker.pickFiles();
+        return [
+          for (final file in files)
+            _Attachment(name: file.name, path: file.path, readBytes: file.readAsBytes),
+        ];
+      }
+      final picker = ImagePicker();
+      if (source == AttachSource.camera) {
+        final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 90);
+        return photo == null ? const [] : [_Attachment(name: photo.name, path: photo.path)];
+      }
+      final photos = await picker.pickMultiImage(imageQuality: 90);
+      return [for (final photo in photos) _Attachment(name: photo.name, path: photo.path)];
+    } catch (error) {
+      if (mounted) {
+        showToast(context, 'Cannot open the picker: $error', icon: Icons.error_outline_rounded, error: true);
+      }
+      return const [];
+    }
   }
 
   void _toggleKeyboard() {
@@ -827,7 +979,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
                       onSftp: session.isDemoSession
                           ? null
                           : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
-                      onClipboard: _showClipboard,
+                      onClipboard: _pasteClipboard,
+                      onClipboardMenu: _showClipboard,
                       onTools: () => showSessionTools(context, session),
                       onMenu: _showMenu,
                       theme: theme,
@@ -995,12 +1148,21 @@ class _SelectionAction extends StatelessWidget {
   }
 }
 
+class _Attachment {
+  const _Attachment({required this.name, this.path, this.readBytes});
+
+  final String name;
+  final String? path;
+  final Future<Uint8List> Function()? readBytes;
+}
+
 class _TerminalHeader extends StatelessWidget {
   const _TerminalHeader({
     required this.session,
     required this.onBack,
     required this.onSftp,
     required this.onClipboard,
+    required this.onClipboardMenu,
     required this.onTools,
     required this.onMenu,
     required this.theme,
@@ -1010,6 +1172,7 @@ class _TerminalHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onSftp;
   final VoidCallback onClipboard;
+  final VoidCallback onClipboardMenu;
   final VoidCallback onTools;
   final VoidCallback onMenu;
   final TerminalTheme theme;
@@ -1072,9 +1235,10 @@ class _TerminalHeader extends StatelessWidget {
           _DarkCircleButton(
             icon: Icons.content_paste_rounded,
             onTap: onClipboard,
+            onLongPress: onClipboardMenu,
             foreground: foreground,
             size: 36,
-            tooltip: 'Copy and paste',
+            tooltip: 'Paste · hold for copy',
           ),
           const SizedBox(width: 6),
           _DarkCircleButton(
@@ -1113,12 +1277,14 @@ class _DarkCircleButton extends StatelessWidget {
     required this.icon,
     required this.onTap,
     required this.foreground,
+    this.onLongPress,
     this.size = 36,
     this.tooltip,
   });
 
   final IconData icon;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final Color foreground;
   final double size;
   final String? tooltip;
@@ -1130,6 +1296,7 @@ class _DarkCircleButton extends StatelessWidget {
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         customBorder: const CircleBorder(),
         child: SizedBox(
           width: size,
@@ -1349,6 +1516,40 @@ class _StatusOverlay extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class _TipRow extends StatelessWidget {
+  const _TipRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: c.surfaceAlt, borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 18, color: c.primaryText),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, height: 1.45, color: c.secondaryText),
+            ),
+          ),
+        ],
       ),
     );
   }

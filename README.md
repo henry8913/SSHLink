@@ -41,7 +41,8 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 - **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
 - **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
-- **Selezione nativa** — tieni premuto sul terminale per selezionare, trascina le maniglie e copia dalla barra contestuale
+- **Selezione nativa** — tieni premuto sul terminale per selezionare: su iOS compare il menu di sistema Copy/Paste/Select All, con maniglie trascinabili
+- **Allegati dal telefono** — fotocamera, libreria foto o documenti, con i picker nativi di iOS e Android
 
 ## Su desktop
 
@@ -78,8 +79,9 @@ attorno a una sidebar persistente con più spazio per il terminale.
 
 **Selezione e suggerimenti**
 - pressione prolungata su una parola per selezionarla, con maniglie trascinabili per estendere la selezione
+- su iOS il menu contestuale è quello di sistema (Copy, Paste, Select All)
 - barra contestuale con Copia, Seleziona tutto e chiusura, con vibrazione leggera
-- suggerimenti di completamento da cronologia, snippet e libreria dei comandi, attivabili in Impostazioni → Terminale → Assistenza
+- suggerimenti di completamento da cronologia, snippet, libreria e dizionario dei comandi più usati, attivabili in Impostazioni → Terminale → Assistenza
 - il completamento aggiunge solo i caratteri mancanti e non esegue mai il comando
 
 **Sessioni persistenti**
@@ -274,7 +276,7 @@ La checklist completa per App Store Connect e Play Console è in
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 41 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 42 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -7,10 +8,179 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if #available(iOS 10.0, *) {
+      UNUserNotificationCenter.current().delegate = self
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeEditMenu") {
+      NativeEditMenuPlugin.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SystemSettings") {
+      SystemSettingsPlugin.register(with: registrar)
+    }
+  }
+}
+
+/// Presents the system edit menu (Copy / Paste / Select All) for the terminal,
+/// which draws its text on a canvas and therefore cannot use UITextView's menu.
+final class NativeEditMenuPlugin: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "sshlink/native_edit_menu", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(NativeEditMenuPlugin(channel: channel), channel: channel)
+  }
+
+  private let channel: FlutterMethodChannel
+
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "show" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let args = call.arguments as? [String: Any] ?? [:]
+    let x = (args["x"] as? NSNumber)?.doubleValue ?? 0
+    let y = (args["y"] as? NSNumber)?.doubleValue ?? 0
+    let hasSelection = (args["hasSelection"] as? Bool) ?? false
+
+    if #available(iOS 16.0, *) {
+      NativeEditMenuPresenter.shared.present(
+        at: CGPoint(x: x, y: y),
+        hasSelection: hasSelection
+      ) { [weak self] action, text in
+        self?.channel.invokeMethod("action", arguments: ["action": action, "text": text ?? ""])
+      }
+      result(true)
+    } else {
+      result(false)
+    }
+  }
+}
+
+@available(iOS 16.0, *)
+final class NativeEditMenuPresenter: NSObject, UIEditMenuInteractionDelegate {
+  static let shared = NativeEditMenuPresenter()
+
+  private var interaction: UIEditMenuInteraction?
+  private var overlay: UIView?
+  private var hasSelection = false
+  private var onAction: ((String, String?) -> Void)?
+
+  func present(at point: CGPoint, hasSelection: Bool, onAction: @escaping (String, String?) -> Void) {
+    dismiss()
+    guard let window = Self.keyWindow() else { return }
+    self.hasSelection = hasSelection
+    self.onAction = onAction
+
+    let overlay = UIView(frame: window.bounds)
+    overlay.backgroundColor = .clear
+    overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    window.addSubview(overlay)
+
+    let interaction = UIEditMenuInteraction(delegate: self)
+    overlay.addInteraction(interaction)
+    self.overlay = overlay
+    self.interaction = interaction
+    interaction.presentEditMenu(
+      with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point)
+    )
+  }
+
+  private static func keyWindow() -> UIWindow? {
+    for scene in UIApplication.shared.connectedScenes {
+      guard let windowScene = scene as? UIWindowScene else { continue }
+      if let key = windowScene.windows.first(where: { $0.isKeyWindow }) {
+        return key
+      }
+    }
+    for scene in UIApplication.shared.connectedScenes {
+      if let window = (scene as? UIWindowScene)?.windows.first {
+        return window
+      }
+    }
+    return nil
+  }
+
+  func editMenuInteraction(
+    _ interaction: UIEditMenuInteraction,
+    menuFor configuration: UIEditMenuConfiguration,
+    suggestedActions: [UIMenuElement]
+  ) -> UIMenu? {
+    var actions: [UIMenuElement] = []
+    if hasSelection {
+      actions.append(UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
+        self?.fire("copy", nil)
+      })
+    }
+    actions.append(UIAction(title: "Paste", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
+      self?.fire("paste", UIPasteboard.general.string)
+    })
+    actions.append(UIAction(title: "Select All", image: UIImage(systemName: "selection.pin.in.out")) { [weak self] _ in
+      self?.fire("selectAll", nil)
+    })
+    return UIMenu(children: actions)
+  }
+
+  func editMenuInteraction(
+    _ interaction: UIEditMenuInteraction,
+    willDismissMenuForConfiguration configuration: UIEditMenuConfiguration,
+    animator: UIEditMenuInteractionAnimating?
+  ) {
+    let callback = onAction
+    onAction = nil
+    callback?("dismiss", nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+      self?.cleanup()
+    }
+  }
+
+  private func fire(_ action: String, _ text: String?) {
+    let callback = onAction
+    onAction = nil
+    interaction?.dismissMenu()
+    callback?(action, text)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+      self?.cleanup()
+    }
+  }
+
+  private func cleanup() {
+    overlay?.removeFromSuperview()
+    overlay = nil
+    interaction = nil
+    onAction = nil
+  }
+
+  private func dismiss() {
+    interaction?.dismissMenu()
+    cleanup()
+  }
+}
+
+
+final class SystemSettingsPlugin: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "sshlink/system", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(SystemSettingsPlugin(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "openSettings" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard let url = URL(string: UIApplication.openSettingsURLString) else {
+      result(false)
+      return
+    }
+    UIApplication.shared.open(url, options: [:]) { opened in
+      result(opened)
+    }
   }
 }

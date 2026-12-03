@@ -33,10 +33,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to upload to your SSH host.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock SSHLink and protect your SSH credentials.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SSHLink connects to SSH servers on your local network.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select photos to upload to your SSH host.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

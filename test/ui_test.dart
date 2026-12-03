@@ -12,6 +12,7 @@ import 'package:sshlink/data/store.dart';
 import 'package:sshlink/data/vault.dart';
 import 'package:sshlink/screens/shell/app_shell.dart';
 import 'package:sshlink/screens/terminal/terminal_screen.dart';
+import 'package:sshlink/ssh/terminal_session.dart';
 import 'package:xterm/xterm.dart' show SelectionMode;
 import 'package:sshlink/screens/keychain/keychain_screen.dart';
 import 'package:sshlink/screens/keychain/key_editor_screen.dart';
@@ -701,6 +702,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('real sessions track the typed line for suggestions', (tester) async {
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final session = TerminalSession(
+      host: Host(
+        id: 'typing',
+        label: 'typing',
+        address: '127.0.0.1',
+        username: 'root',
+        authType: HostAuthType.password,
+        createdAt: DateTime(2026),
+      ),
+      state: harness.state,
+      settings: harness.state.settings,
+    );
+    session.terminal.textInput('dock');
+    expect(session.typedLine, 'dock');
+    session.terminal.textInput('er');
+    expect(session.typedLine, 'docker');
+  });
+
   testWidgets('typing shows command suggestions and completes them', (tester) async {
     _setSurface(tester, const Size(390, 844));
     final harness = await _createHarness();
@@ -718,9 +740,9 @@ void main() {
     ));
     await _settle(tester);
 
-    demo.terminal.textInput('dock');
+    demo.terminal.textInput('docker im');
     await tester.pump(const Duration(milliseconds: 200));
-    expect(demo.typedLine, 'dock');
+    expect(demo.typedLine, 'docker im');
     expect(find.textContaining('docker images'), findsOneWidget);
 
     await tester.tap(find.textContaining('docker images').first);
