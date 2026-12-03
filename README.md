@@ -82,6 +82,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - su iOS il menu contestuale è quello di sistema (Copy, Paste, Select All)
 - barra contestuale con Copia, Seleziona tutto e chiusura, con vibrazione leggera
 - suggerimenti di completamento da cronologia, snippet, libreria e dizionario dei comandi più usati, attivabili in Impostazioni → Terminale → Assistenza
+- i suggerimenti sono locali al 100%: nessuna API key e nessuna chiamata AI, leggono solo la riga di prompt
 - il completamento aggiunge solo i caratteri mancanti e non esegue mai il comando
 
 **Sessioni persistenti**
@@ -276,7 +277,7 @@ La checklist completa per App Store Connect e Play Console è in
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 42 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 43 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

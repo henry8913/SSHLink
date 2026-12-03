@@ -149,6 +149,16 @@ Host *
       expect(suggestCommands('docker ps', pool).map((item) => item.command), isNot(contains('docker ps')));
     });
 
+    test('reads the command after common shell prompts', () {
+      expect(commandFromPromptLine('henry@MacBookPro ~ % sudo'), 'sudo');
+      expect(commandFromPromptLine('root@host:/# apt update'), 'apt update');
+      expect(commandFromPromptLine(r'user@host:~$ git status'), 'git status');
+      expect(commandFromPromptLine('❯ docker ps'), 'docker ps');
+      expect(commandFromPromptLine('PS C:\\Users\\me> Get-Process'), 'Get-Process');
+      expect(commandFromPromptLine(''), '');
+      expect(commandFromPromptLine(r'echo $HOME'), r'echo $HOME');
+    });
+
     test('needs at least two characters and removes duplicates', () {
       expect(suggestCommands('d', pool), isEmpty);
       final duplicate = suggestCommands('doc', [...pool, const CommandSuggestion(command: 'docker ps')]);

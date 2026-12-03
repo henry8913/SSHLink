@@ -42,7 +42,7 @@ class _TerminalSuggestionBarState extends State<TerminalSuggestionBar> {
         if (!app.settings.commandSuggestions) return const SizedBox.shrink();
         if (!session.isConnected || session.isSensitiveInput) return const SizedBox.shrink();
         if (session.terminal.isUsingAltBuffer) return const SizedBox.shrink();
-        final typed = session.typedLine;
+        final typed = session.currentInputLine.isNotEmpty ? session.currentInputLine : session.typedLine;
         if (typed.trim().length < 2 || typed == _dismissedFor) return const SizedBox.shrink();
 
         final suggestions = suggestCommands(typed, _pool(app));

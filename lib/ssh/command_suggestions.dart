@@ -51,3 +51,22 @@ List<CommandSuggestion> suggestCommands(
 
   return matches.take(limit).toList();
 }
+
+
+/// Extracts the command after the shell prompt from a visible terminal line.
+///
+/// The terminal is a canvas, so the composer can read the current line from the
+/// buffer instead of relying only on the keystroke tracker. This keeps
+/// suggestions working with tmux, wrapped prompts and edited lines.
+String commandFromPromptLine(String line) {
+  final text = line.trimRight();
+  if (text.isEmpty) return '';
+
+  // Windows PowerShell and cmd prompts end with a path and `>`.
+  final windows = RegExp(r'^(?:PS\s.*|[A-Za-z]:\\.*)>\s*(.*)$').firstMatch(text);
+  if (windows != null) return windows.group(1)!.trimLeft();
+
+  final marker = RegExp(r'(?:^|[\s:/~])(?:\$|#|%|❯|➜|λ)\s+(.*)$').firstMatch(text);
+  final value = marker?.group(1) ?? text;
+  return value.trimLeft();
+}

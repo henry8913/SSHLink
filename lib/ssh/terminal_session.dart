@@ -14,6 +14,7 @@ import '../data/store.dart';
 import 'forward_manager.dart';
 import 'device_info_service.dart';
 import 'sftp_service.dart';
+import 'command_suggestions.dart';
 import 'terminal_privacy.dart';
 import 'tmux_provisioner.dart';
 import 'session_prompts.dart';
@@ -108,6 +109,16 @@ class TerminalSession extends ChangeNotifier {
   /// input (password, passphrase) is being entered.
   String get typedLine => _sensitiveInput ? '' : _inputTracker.toString();
   bool get isSensitiveInput => _sensitiveInput;
+
+  /// The command visible on the current prompt line, read from the buffer.
+  /// More reliable than the keystroke tracker when a TUI redraws the line.
+  String get currentInputLine {
+    if (_sensitiveInput) return '';
+    final buffer = terminal.buffer;
+    final row = buffer.height - buffer.viewHeight + buffer.cursorY;
+    if (row < 0 || row >= buffer.height) return '';
+    return commandFromPromptLine(buffer.lines[row].getText());
+  }
   bool get isBusy => status == SessionStatus.connecting || status == SessionStatus.authenticating || status == SessionStatus.verifyingHost;
   bool get canReconnect => !isDemo && (status == SessionStatus.disconnected || status == SessionStatus.failed);
   SSHClient? get client => _client;
