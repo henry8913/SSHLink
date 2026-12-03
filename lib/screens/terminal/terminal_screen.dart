@@ -29,6 +29,8 @@ import '../forwards/forwards_screen.dart';
 import '../hosts/connection_info_sheet.dart';
 import '../hosts/host_editor_screen.dart';
 import '../sftp/sftp_screen.dart';
+import '../settings/custom_theme_screen.dart';
+import '../settings/settings_screen.dart';
 import 'ai_command_sheet.dart';
 import 'attach_sheet.dart';
 import 'extended_keys_sheet.dart';
@@ -444,19 +446,46 @@ class _TerminalScreenState extends State<TerminalScreen> {
   Future<void> _showTerminalTips() async {
     await showAppSheet<void>(
       context,
+      expand: true,
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SheetHeader(title: 'Terminal tips', onClose: () => Navigator.pop(sheetContext)),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 26),
-            child: Column(
-              children: [
-                _TipRow(icon: Icons.touch_app_outlined, text: 'Tap the terminal to type with the system keyboard.'),
-                _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press to select text. On iPhone the system menu offers Copy, Paste and Select All.'),
-                _TipRow(icon: Icons.content_paste_rounded, text: 'The clipboard button at the top pastes right away. Hold it to copy or select all.'),
-                _TipRow(icon: Icons.attach_file_rounded, text: 'The paperclip opens Camera, Photos and Files, then inserts the uploaded path.'),
-                _TipRow(icon: Icons.auto_awesome_outlined, text: 'Suggestions appear above the keyboard. Tap one to complete the command.'),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+              children: const [
+                SectionLabel('Typing'),
+                _TipRow(icon: Icons.touch_app_outlined, text: 'Tap the terminal to type with the system keyboard. The key bar above the keyboard has Esc, Tab, Ctrl, Alt, arrows and Enter.'),
+                _TipRow(icon: Icons.keyboard_alt_outlined, text: 'Use the sticky modifiers in the key bar for shortcuts like Ctrl+C, Ctrl+D or Alt+arrow.'),
+                SectionLabel('Select and copy'),
+                _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press a word to select it. Drag the blue handles to extend the selection.'),
+                _TipRow(icon: Icons.content_copy_rounded, text: 'The selection bar offers Copy, Paste, Select All and AI. Copy also works from the clipboard button at the top.'),
+                _TipRow(icon: Icons.content_paste_rounded, text: 'Tap the clipboard icon at the top to paste immediately; hold it for copy and select-all.'),
+                SectionLabel('AI commands'),
+                _TipRow(icon: Icons.auto_awesome_rounded, text: 'Type what you need in the AI bar above the keyboard and tap AI. The command appears in the bar, not in a separate screen.'),
+                _TipRow(icon: Icons.keyboard_return_rounded, text: 'Tap the return icon to insert the generated command at the prompt. Nothing runs until you press Return.'),
+                _TipRow(icon: Icons.tune_rounded, text: 'Disable the AI bar in Settings → Terminal → Assistance or Settings → AI commands. Bring your own API key; no terminal output is sent.'),
+                SectionLabel('Attachments'),
+                _TipRow(icon: Icons.attach_file_rounded, text: 'The paperclip opens Camera, Photos and Files. The uploaded path is inserted in the prompt, ready to use.'),
+                SectionLabel('Suggestions'),
+                _TipRow(icon: Icons.auto_fix_high_rounded, text: 'While you type, suggestions from history, snippets, the command library and the server appear above the keyboard. Tap one to complete it.'),
+                _TipRow(icon: Icons.lock_outline_rounded, text: 'Suggestions are local: no AI and no network. Hide them in Settings → Terminal → Assistance.'),
+                SectionLabel('Sessions'),
+                _TipRow(icon: Icons.layers_outlined, text: 'SSHLink sets up tmux automatically. After a reconnect you return to the same shell, with running commands still there.'),
+                _TipRow(icon: Icons.dns_outlined, text: 'The … menu → tmux sessions lists, attaches, creates and kills remote tmux sessions (Pro).'),
+                _TipRow(icon: Icons.restart_alt_rounded, text: 'Open tabs are saved. When the app reopens, the last hosts are restored and reconnected automatically.'),
+                SectionLabel('Look and feel'),
+                _TipRow(icon: Icons.palette_outlined, text: 'Settings → Terminal lets you choose a theme, five programming fonts, or import your own font.'),
+                _TipRow(icon: Icons.gradient_outlined, text: 'Custom theme: edit every colour with a live preview, then apply it to all hosts or only the ones you choose. Each host can keep a different theme.'),
+                _TipRow(icon: Icons.font_download_outlined, text: 'Import a .ttf or .otf from Files and use it in the terminal immediately.'),
+                SectionLabel('Files and network'),
+                _TipRow(icon: Icons.folder_open_rounded, text: 'The folder icon opens SFTP: browse, preview, upload, download, rename and delete files.'),
+                _TipRow(icon: Icons.alt_route_rounded, text: 'Port forwarding supports local, remote and SOCKS5 tunnels, with live counters.'),
+                SectionLabel('Privacy'),
+                _TipRow(icon: Icons.lock_rounded, text: 'Face ID, Touch ID or a PIN lock the app. The vault is encrypted on device; there is no account and no cloud.'),
+                _TipRow(icon: Icons.notifications_active_outlined, text: 'Session notifications remind you when a host is still open. Check the permission in Settings → Security.'),
               ],
             ),
           ),
@@ -619,6 +648,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
           onTap: () => showQuickCommands(context, session),
         ),
         ActionSheetItem(
+          label: 'Settings',
+          subtitle: 'Themes, fonts, AI, security and data',
+          icon: Icons.settings_outlined,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsScreen(showBack: true)),
+          ),
+        ),
+        ActionSheetItem(
           label: 'Ask AI',
           subtitle: 'Describe a task and insert the generated command',
           icon: Icons.auto_awesome_rounded,
@@ -649,7 +686,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         ActionSheetItem(
           label: 'Terminal tips',
-          subtitle: 'Select, copy, paste and attach in a few taps',
+          subtitle: 'Gestures, copy/paste, AI, themes, sessions and more',
           icon: Icons.help_outline_rounded,
           onTap: () => _showTerminalTips(),
         ),
@@ -839,13 +876,70 @@ class _TerminalScreenState extends State<TerminalScreen> {
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SheetHeader(title: 'Terminal theme', subtitle: 'Applies to this session', onClose: () => Navigator.pop(sheetContext)),
+          SheetHeader(title: 'Terminal theme', subtitle: 'Saved for ${_session.host.displayName}', onClose: () => Navigator.pop(sheetContext)),
           Flexible(
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppCard(
+                    padding: const EdgeInsets.all(12),
+                    radius: 16,
+                    shadow: false,
+                    border: true,
+                    color: _session.host.terminalPaletteId == null ? sheetContext.colors.surfaceAlt : null,
+                    onTap: () => Navigator.pop(sheetContext, '__global__'),
+                    child: Row(
+                      children: [
+                        Icon(Icons.public_rounded, size: 20, color: sheetContext.colors.primaryText),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Use global theme', style: Theme.of(sheetContext).textTheme.titleMedium),
+                              Text(
+                                TerminalPalette.resolve(context.read<AppState>().settings.terminalPaletteId, Theme.of(sheetContext).brightness).name,
+                                style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: sheetContext.colors.secondaryText),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppCard(
+                    padding: const EdgeInsets.all(12),
+                    radius: 16,
+                    shadow: false,
+                    border: true,
+                    onTap: () => Navigator.pop(sheetContext, '__customize__'),
+                    child: Row(
+                      children: [
+                        Icon(Icons.tune_rounded, size: 20, color: sheetContext.colors.primaryText),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Customize current theme', style: Theme.of(sheetContext).textTheme.titleMedium),
+                              Text(
+                                'Start from ${TerminalPalette.resolve(_session.paletteId, Theme.of(sheetContext).brightness).name}',
+                                style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: sheetContext.colors.secondaryText),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 for (final palette in TerminalPalette.choices(Theme.of(sheetContext).brightness))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -887,9 +981,31 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ],
       ),
     );
-    if (value != null) {
-      _session.updateAppearance(palette: value);
+    if (value == null || !mounted) return;
+    if (value == '__customize__') {
+      final base = TerminalPalette.resolve(_session.paletteId, Theme.of(context).brightness);
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CustomThemeScreen(
+          initialColors: themeToColors(base.theme),
+          initialName: base.name,
+          basePaletteId: base.id,
+        ),
+      ));
+      return;
     }
+    if (value == '__global__') {
+      await _session.state.patchHost(
+        _session.host.id,
+        (host) => host.copyWith(clearPalette: true),
+      );
+      _session.updateAppearance(palette: _session.state.settings.terminalPaletteId);
+      return;
+    }
+    await _session.state.patchHost(
+      _session.host.id,
+      (host) => host.copyWith(terminalPaletteId: value),
+    );
+    _session.updateAppearance(palette: value);
   }
 
   void _scrollBottom() {

@@ -21,7 +21,10 @@ import 'data_settings_screen.dart';
 import 'terminal_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.showBack = false});
+
+  /// When opened as a route from a terminal, show a back button and a scaffold.
+  final bool showBack;
 
   /// Explains why SSHLink asks for notification access before the system
   /// prompt appears, and returns false when the user declines.
@@ -44,10 +47,11 @@ class SettingsScreen extends StatelessWidget {
     final c = context.colors;
     final settings = app.settings;
     final palette = TerminalPalette.resolve(settings.terminalPaletteId, Theme.of(context).brightness);
-    return Column(
+    final content = Column(
       children: [
         AppTopBar(
           title: 'Settings',
+          leading: showBack ? const BackButtonCircle() : null,
           hideTitleOnNarrow: true,
           actions: [
             CircleIconButton(
@@ -389,6 +393,11 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (!showBack) return content;
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(bottom: false, child: content),
     );
   }
 }

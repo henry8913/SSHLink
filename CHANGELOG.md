@@ -42,6 +42,12 @@ All notable changes to SSHLink are documented here. The format follows
 - tmux session manager: elenco sessioni, attach, nuova sessione e kill (funzione Pro)
 - Barra AI rapida sopra la tastiera con Paste e AI, attivabile o disattivabile, che prepara il comando senza eseguirlo
 - Anteprima live completa del tema Custom con prompt, output, selezione, errori e colori ANSI; “Use this theme” applica il tema alle sessioni aperte e “Reset to Graphite” torna ai preset
+- Scelta dell'ambito del tema: tutti gli host, solo il default per le nuove sessioni o host selezionati; le sessioni aperte si aggiornano subito
+- Il box AI è più compatto, genera il comando al suo interno e lo inserisce con il tasto di invio
+- “Terminal tips” aggiornato con tutte le funzioni: selezione, clipboard, AI, allegati, suggerimenti, tmux, temi, font, SFTP, tunnel, privacy
+- Le impostazioni complete sono raggiungibili dal menu del terminale, senza uscire dall'host
+- “Customize current theme” parte dal tema selezionato con tutti i colori già compilati: cambiandone uno diventa Custom
+- Ambito del tema selezionabile: tutti gli host, solo default o host scelti; le sessioni aperte si aggiornano subito
 - Menu di selezione ridisegnato in stile iOS con Copy, Paste, Select All e AI; overlay nativo disattivato per evitare blocchi
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 

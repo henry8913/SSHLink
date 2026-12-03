@@ -575,6 +575,29 @@ class AppState extends ChangeNotifier {
     await updateSettings(_data.settings.copyWith(terminalPaletteId: id));
   }
 
+  Future<void> applyTerminalTheme(
+    String paletteId, {
+    bool allHosts = false,
+    bool asDefault = false,
+    Set<String> hostIds = const {},
+  }) async {
+    if (allHosts) {
+      for (var index = 0; index < _data.hosts.length; index++) {
+        _data.hosts[index] = _data.hosts[index].copyWith(clearPalette: true);
+      }
+      _data.settings = _data.settings.copyWith(terminalPaletteId: paletteId);
+    } else if (asDefault) {
+      _data.settings = _data.settings.copyWith(terminalPaletteId: paletteId);
+    } else {
+      for (var index = 0; index < _data.hosts.length; index++) {
+        if (hostIds.contains(_data.hosts[index].id)) {
+          _data.hosts[index] = _data.hosts[index].copyWith(terminalPaletteId: paletteId);
+        }
+      }
+    }
+    _changed();
+  }
+
   Future<void> setProActive(bool active, {String plan = ''}) async {
     await updateSettings(_data.settings.copyWith(proActive: active, proPlan: plan));
   }

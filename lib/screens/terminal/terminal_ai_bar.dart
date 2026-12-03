@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
+import '../../ai/command_generator.dart';
+import '../../core/widgets/sheets.dart';
 import '../../data/app_state.dart';
 import '../../ssh/terminal_session.dart';
 import '../settings/ai_settings_screen.dart';
-import 'ai_command_sheet.dart';
 
-/// Compact AI prompt above the keyboard, like a command palette. It only
-/// prepares a command: nothing is executed automatically.
+/// Compact AI prompt above the keyboard. It generates inline and only inserts
+/// the command into the prompt when the user taps the send button.
 class TerminalAiBar extends StatefulWidget {
   const TerminalAiBar({
     super.key,
@@ -29,6 +30,9 @@ class TerminalAiBar extends StatefulWidget {
 class _TerminalAiBarState extends State<TerminalAiBar> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  bool _busy = false;
+  AiCommandResult? _result;
+  String? _error;
 
   @override
   void dispose() {
@@ -46,7 +50,23 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
     _focus.requestFocus();
   }
 
-  Future<void> _ask() async {
+  Future<bool> _ensureConsent(AppState app) async {
+    if (app.settings.aiConsentAccepted) return true;
+    final provider = AiProvider.parse(app.settings.aiProvider).label;
+    final agreed = await showConfirmDialog(
+      context,
+      title: 'Send this request to $provider?',
+      message: 'SSHLink sends only the prompt you wrote, the selected operating system and the model name. '
+          'Terminal output, files, hosts and credentials never leave this device.',
+      confirmLabel: 'Continue',
+      icon: Icons.privacy_tip_outlined,
+    );
+    if (!agreed) return false;
+    await app.updateSettings(app.settings.copyWith(aiConsentAccepted: true));
+    return true;
+  }
+
+  Future<void> _generate() async {
     final app = context.read<AppState>();
     if (!app.settings.aiEnabled) {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiSettingsScreen()));
@@ -58,13 +78,45 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
       _focus.requestFocus();
       return;
     }
-    await showAiCommandSheet(
-      context,
-      widget.session,
-      initialPrompt: prompt,
-      autoGenerate: true,
-    );
-    if (mounted) widget.onCompleted?.call();
+    if (!await _ensureConsent(app) || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final result = await AiCommandGenerator.generate(
+        prompt: prompt,
+        os: 'linux',
+        baseUrl: app.settings.aiBaseUrl,
+        model: app.settings.aiModel,
+        provider: AiProvider.parse(app.settings.aiProvider),
+        apiKey: app.aiApiKey,
+      );
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _controller.text = result.command;
+        _controller.selection = TextSelection.collapsed(offset: result.command.length);
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = '$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _insert() {
+    final command = _controller.text.trim();
+    if (command.isEmpty) return;
+    widget.session.sendText(command);
+    widget.onCompleted?.call();
+    setState(() {
+      _result = null;
+      _error = null;
+      _controller.clear();
+    });
+    showToast(context, 'Command inserted — press Return to run', icon: Icons.keyboard_return_rounded);
   }
 
   @override
@@ -73,62 +125,123 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
     if (!app.settings.aiQuickBar) return const SizedBox.shrink();
     final enabled = app.settings.aiEnabled;
     final theme = widget.theme;
+    final foreground = theme.foreground;
+    final hasResult = _result != null;
+
     return Container(
-      height: 48,
+      height: 42,
       decoration: BoxDecoration(
         color: theme.background,
-        border: Border(top: BorderSide(color: theme.foreground.withValues(alpha: 0.08))),
+        border: Border(top: BorderSide(color: foreground.withValues(alpha: 0.08))),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 10),
-          Icon(Icons.auto_awesome_rounded, size: 16, color: theme.foreground.withValues(alpha: enabled ? 0.55 : 0.3)),
-          const SizedBox(width: 7),
+          const SizedBox(width: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              if (_result != null) {
+                setState(() {
+                  _result = null;
+                  _error = null;
+                  _controller.clear();
+                });
+                _focus.requestFocus();
+              } else {
+                _generate();
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: _busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground.withValues(alpha: 0.6)),
+                    )
+                  : Icon(Icons.auto_awesome_rounded, size: 18, color: foreground.withValues(alpha: enabled ? 0.7 : 0.3)),
+            ),
+          ),
+          const SizedBox(width: 4),
           Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              enabled: enabled,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _ask(),
-              style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, color: theme.foreground),
-              cursorColor: theme.cursor,
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: enabled ? 'Ask AI to generate a command' : 'Set up AI to generate commands',
-                hintStyle: TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 12.5,
-                  color: theme.foreground.withValues(alpha: 0.35),
+            child: Container(
+              height: 32,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: foreground.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                enabled: enabled && !_busy,
+                textInputAction: TextInputAction.go,
+                onSubmitted: (_) => hasResult ? _insert() : _generate(),
+                style: TextStyle(
+                  fontFamily: hasResult ? 'JetBrainsMono' : 'Manrope',
+                  fontSize: hasResult ? 11.5 : 12,
+                  color: foreground,
+                ),
+                cursorColor: theme.cursor,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                  hintText: _error ??
+                      (enabled
+                          ? (hasResult ? 'Generated command' : 'Ask AI to generate a command')
+                          : 'Set up AI to generate commands'),
+                  hintStyle: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 12,
+                    color: _error != null
+                        ? theme.red
+                        : foreground.withValues(alpha: 0.35),
+                  ),
                 ),
               ),
             ),
           ),
-          if (enabled)
+          if (enabled && !hasResult)
             TextButton(
-              onPressed: _paste,
+              onPressed: _busy ? null : _paste,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
               child: Text(
                 'Paste',
-                style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w600, color: theme.foreground.withValues(alpha: 0.55)),
+                style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w600, color: foreground.withValues(alpha: 0.55)),
               ),
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(
-              onPressed: _ask,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                backgroundColor: theme.foreground.withValues(alpha: 0.1),
-                foregroundColor: theme.foreground,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-              ),
-              child: Text(
-                enabled ? 'AI' : 'Set up',
-                style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w700),
-              ),
-            ),
+            padding: const EdgeInsets.only(right: 6),
+            child: hasResult
+                ? IconButton(
+                    tooltip: 'Insert command',
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: _insert,
+                    icon: Icon(Icons.keyboard_return_rounded, size: 19, color: theme.green),
+                  )
+                : FilledButton(
+                    onPressed: enabled && !_busy ? _generate : _generate,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: foreground.withValues(alpha: 0.1),
+                      foregroundColor: foreground,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(
+                      enabled ? 'AI' : 'Set up',
+                      style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
           ),
         ],
       ),

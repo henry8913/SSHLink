@@ -84,7 +84,8 @@ attorno a una sidebar persistente con più spazio per il terminale.
 **Aspetto**
 - cinque font monospaziata inclusi, con anteprima e selezione globale
 - import di font esterni `.ttf`/`.otf` dal Files, caricati a runtime e salvati nell'app
-- tema terminale Custom: sfondo, testo, cursore, selezione e 16 colori ANSI, con anteprima live e ritorno ai temi predefiniti
+- tema terminale Custom: sfondo, testo, cursore, selezione e 16 colori ANSI, con anteprima live; si può partire da un tema esistente e cambiare solo i colori che servono
+- applicazione del tema a tutti gli host, solo ai nuovi o a host selezionati, con aggiornamento immediato delle sessioni aperte
 - import/export di schemi colore in JSON, compatibile con i nomi dei temi Windows Terminal
 
 **Selezione e suggerimenti**

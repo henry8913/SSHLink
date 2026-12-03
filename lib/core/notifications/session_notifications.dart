@@ -41,6 +41,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
         _backgroundedAt ??= DateTime.now();
+        if (mounted) context.read<SessionManager>().persistTabs();
         _notifyOnce();
       case AppLifecycleState.resumed:
         _notifiedForBackground = false;

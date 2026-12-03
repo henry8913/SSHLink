@@ -12,6 +12,7 @@ import '../../data/models/app_settings.dart';
 import '../../ssh/session_manager.dart';
 import 'custom_theme_screen.dart';
 import 'font_picker_sheet.dart';
+import 'theme_apply_sheet.dart';
 
 const _extraKeys = <String>[
   'delete',
@@ -80,12 +81,24 @@ class TerminalSettingsScreen extends StatelessWidget {
 
   Future<void> _selectPalette(BuildContext context, String id) async {
     final app = context.read<AppState>();
-    await app.setTerminalPalette(id);
+    final palette = TerminalPalette.resolve(id, Theme.of(context).brightness);
+    final choice = await showThemeApplySheet(context, paletteName: palette.name, hosts: app.hosts);
+    if (choice == null) return;
+    await app.applyTerminalTheme(
+      id,
+      allHosts: choice.scope == ThemeApplyScope.allHosts,
+      asDefault: choice.scope == ThemeApplyScope.defaultOnly,
+      hostIds: choice.hostIds,
+    );
     if (!context.mounted) return;
     for (final session in context.read<SessionManager>().sessions) {
-      if (session.host.terminalPaletteId == null) {
-        session.updateAppearance(palette: id);
-      }
+      final host = app.hostById(session.host.id);
+      final applies = switch (choice.scope) {
+        ThemeApplyScope.allHosts => true,
+        ThemeApplyScope.defaultOnly => host?.terminalPaletteId == null,
+        ThemeApplyScope.selectedHosts => choice.hostIds.contains(session.host.id),
+      };
+      if (applies) session.updateAppearance(palette: id);
     }
   }
 
@@ -121,6 +134,22 @@ class TerminalSettingsScreen extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
+                    AppSelectRow<String>(
+                      title: 'Customize current theme',
+                      subtitle: 'Start from ${TerminalPalette.resolve(settings.terminalPaletteId, Theme.of(context).brightness).name} and change only what you want',
+                      valueLabel: 'Edit',
+                      icon: Icons.tune_rounded,
+                      onTap: () {
+                        final base = TerminalPalette.resolve(settings.terminalPaletteId, Theme.of(context).brightness);
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => CustomThemeScreen(
+                            initialColors: themeToColors(base.theme),
+                            initialName: base.name,
+                            basePaletteId: base.id,
+                          ),
+                        ));
+                      },
+                    ),
                     AppSelectRow<String>(
                       title: 'Custom theme',
                       subtitle: 'Choose every terminal colour, import or share a scheme',

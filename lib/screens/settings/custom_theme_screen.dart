@@ -15,20 +15,49 @@ import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
+import 'theme_apply_sheet.dart';
 
-class CustomThemeScreen extends StatelessWidget {
-  const CustomThemeScreen({super.key});
+class CustomThemeScreen extends StatefulWidget {
+  const CustomThemeScreen({
+    super.key,
+    this.initialColors,
+    this.initialName,
+    this.basePaletteId = TerminalPalette.customId,
+  });
+
+  /// When opened from a preset, the editor starts with its colours so the user
+  /// can tweak one value instead of building a theme from scratch.
+  final Map<String, int>? initialColors;
+  final String? initialName;
+  final String basePaletteId;
+
+  @override
+  State<CustomThemeScreen> createState() => _CustomThemeScreenState();
+}
+
+class _CustomThemeScreenState extends State<CustomThemeScreen> {
+  Map<String, int>? _colors;
+
+  void _syncSessionsToCustom() {
+    for (final session in context.read<SessionManager>().sessions) {
+      if (session.paletteId == widget.basePaletteId || session.paletteId == TerminalPalette.customId) {
+        session.updateAppearance(palette: TerminalPalette.customId);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final c = context.colors;
     final settings = app.settings;
-    final palette = TerminalPalette.customPalette(settings.customTerminalColors);
+    _colors ??= widget.initialColors ?? settings.customTerminalColors;
+    final colors = _colors!;
+    final palette = TerminalPalette.customPalette(colors);
     final fontFamily = fontFamilyFor(settings.terminalFontId, settings.importedFonts);
 
     Color current(String key) {
-      final value = settings.customTerminalColors[key];
+      final value = colors[key];
       if (value != null) return Color(value);
       final base = TerminalPalette.byId('graphite').theme;
       return switch (key) {
@@ -58,10 +87,13 @@ class CustomThemeScreen extends StatelessWidget {
     Future<void> edit(String key) async {
       final picked = await _pickColor(context, current(key));
       if (picked == null || !context.mounted) return;
+      final next = {...colors, key: picked.toARGB32()};
+      setState(() => _colors = next);
       await app.updateSettings(settings.copyWith(
         terminalPaletteId: TerminalPalette.customId,
-        customTerminalColors: {...settings.customTerminalColors, key: picked.toARGB32()},
+        customTerminalColors: next,
       ));
+      if (mounted) _syncSessionsToCustom();
     }
 
     Future<void> importTheme() async {
@@ -72,17 +104,20 @@ class CustomThemeScreen extends StatelessWidget {
         final text = file.path != null
             ? await File(file.path!).readAsString()
             : String.fromCharCodes(await file.readAsBytes());
-        final colors = parseCustomThemeJson(text);
-        if (colors == null) {
+        final imported = parseCustomThemeJson(text);
+        if (imported == null) {
           if (context.mounted) {
             showToast(context, 'This file is not a supported colour scheme', icon: Icons.error_outline_rounded, error: true);
           }
           return;
         }
+        final merged = {...colors, ...imported};
+        setState(() => _colors = merged);
         await app.updateSettings(settings.copyWith(
           terminalPaletteId: TerminalPalette.customId,
-          customTerminalColors: {...settings.customTerminalColors, ...colors},
+          customTerminalColors: merged,
         ));
+        if (mounted) _syncSessionsToCustom();
         if (context.mounted) showToast(context, 'Theme imported', icon: Icons.check_circle_outline_rounded);
       } catch (error) {
         if (context.mounted) showToast(context, 'Cannot import theme: $error', icon: Icons.error_outline_rounded, error: true);
@@ -90,19 +125,32 @@ class CustomThemeScreen extends StatelessWidget {
     }
 
     Future<void> applyTheme() async {
-      await app.updateSettings(settings.copyWith(terminalPaletteId: TerminalPalette.customId));
+      final choice = await showThemeApplySheet(context, paletteName: 'Custom theme', hosts: app.hosts);
+      if (choice == null || !context.mounted) return;
+      await app.updateSettings(settings.copyWith(customTerminalColors: colors));
+      await app.applyTerminalTheme(
+        TerminalPalette.customId,
+        allHosts: choice.scope == ThemeApplyScope.allHosts,
+        asDefault: choice.scope == ThemeApplyScope.defaultOnly,
+        hostIds: choice.hostIds,
+      );
       if (!context.mounted) return;
       for (final session in context.read<SessionManager>().sessions) {
-        if (session.host.terminalPaletteId == null) {
-          session.updateAppearance(palette: TerminalPalette.customId);
-        }
+        final host = app.hostById(session.host.id);
+        final applies = switch (choice.scope) {
+          ThemeApplyScope.allHosts => true,
+          ThemeApplyScope.defaultOnly => host?.terminalPaletteId == null,
+          ThemeApplyScope.selectedHosts => choice.hostIds.contains(session.host.id),
+        };
+        if (applies) session.updateAppearance(palette: TerminalPalette.customId);
       }
       if (context.mounted) {
-        showToast(context, 'Custom theme applied to open terminals', icon: Icons.check_circle_outline_rounded);
+        showToast(context, 'Custom theme applied', icon: Icons.check_circle_outline_rounded);
       }
     }
 
     Future<void> resetTheme() async {
+      setState(() => _colors = const {});
       await app.updateSettings(settings.copyWith(
         customTerminalColors: const {},
         terminalPaletteId: 'graphite',
@@ -211,6 +259,13 @@ class CustomThemeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (widget.initialName != null) ...[
+                      const SizedBox(height: 10),
+                      InfoBanner(
+                        text: 'Started from ${widget.initialName}. Change any colour to make it Custom.',
+                        icon: Icons.palette_outlined,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     PrimaryButton(
                       label: 'Use this theme',

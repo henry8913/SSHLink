@@ -41,14 +41,19 @@ class SessionManager extends ChangeNotifier {
     return null;
   }
 
-  void _persistTabs() {
+  Future<void> _persistTabs() async {
     final ids = <String>[];
     for (final session in _sessions) {
       if (!session.isDemoSession && !ids.contains(session.host.id)) ids.add(session.host.id);
     }
     final active = byId(_activeId);
     final activeHost = active != null && !active.isDemoSession ? active.host.id : null;
-    unawaited(state.setOpenSessionState(ids, activeHost));
+    await state.setOpenSessionState(ids, activeHost);
+  }
+
+  /// Saves the open tabs immediately, for example when iOS suspends the app.
+  void persistTabs() {
+    unawaited(_persistTabs());
   }
 
   Future<TerminalSession?> restoreOpenSessions() async {

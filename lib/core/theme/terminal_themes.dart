@@ -603,3 +603,28 @@ const customThemeLabels = <String, String>{
   'brightCyan': 'Bright cyan',
   'brightWhite': 'Bright white',
 };
+
+
+/// Converts a palette to the editable ARGB map used by the Custom theme.
+Map<String, int> themeToColors(TerminalTheme theme) => {
+      'background': theme.background.toARGB32(),
+      'foreground': theme.foreground.toARGB32(),
+      'cursor': theme.cursor.toARGB32(),
+      'selection': theme.selection.toARGB32(),
+      'black': theme.black.toARGB32(),
+      'red': theme.red.toARGB32(),
+      'green': theme.green.toARGB32(),
+      'yellow': theme.yellow.toARGB32(),
+      'blue': theme.blue.toARGB32(),
+      'magenta': theme.magenta.toARGB32(),
+      'cyan': theme.cyan.toARGB32(),
+      'white': theme.white.toARGB32(),
+      'brightBlack': theme.brightBlack.toARGB32(),
+      'brightRed': theme.brightRed.toARGB32(),
+      'brightGreen': theme.brightGreen.toARGB32(),
+      'brightYellow': theme.brightYellow.toARGB32(),
+      'brightBlue': theme.brightBlue.toARGB32(),
+      'brightMagenta': theme.brightMagenta.toARGB32(),
+      'brightCyan': theme.brightCyan.toARGB32(),
+      'brightWhite': theme.brightWhite.toARGB32(),
+    };
