@@ -90,6 +90,7 @@ class AppSettings {
     this.resumeSessions = true,
     this.commandSuggestions = true,
     this.sessionPersistenceVersion = 0,
+    this.notificationsDefaultVersion = 0,
   });
 
   final AppThemeMode themeMode;
@@ -125,6 +126,7 @@ class AppSettings {
   final bool resumeSessions;
   final bool commandSuggestions;
   final int sessionPersistenceVersion;
+  final int notificationsDefaultVersion;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -160,6 +162,7 @@ class AppSettings {
     bool? resumeSessions,
     bool? commandSuggestions,
     int? sessionPersistenceVersion,
+    int? notificationsDefaultVersion,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -195,6 +198,7 @@ class AppSettings {
       resumeSessions: resumeSessions ?? this.resumeSessions,
       commandSuggestions: commandSuggestions ?? this.commandSuggestions,
       sessionPersistenceVersion: sessionPersistenceVersion ?? this.sessionPersistenceVersion,
+      notificationsDefaultVersion: notificationsDefaultVersion ?? this.notificationsDefaultVersion,
     );
   }
 
@@ -232,6 +236,7 @@ class AppSettings {
         'resumeSessions': resumeSessions,
         'commandSuggestions': commandSuggestions,
         'sessionPersistenceVersion': sessionPersistenceVersion,
+        'notificationsDefaultVersion': notificationsDefaultVersion,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -290,6 +295,7 @@ class AppSettings {
       resumeSessions: asBool(json['resumeSessions'], true),
       commandSuggestions: asBool(json['commandSuggestions'], true),
       sessionPersistenceVersion: asInt(json['sessionPersistenceVersion']),
+      notificationsDefaultVersion: asInt(json['notificationsDefaultVersion']),
     );
   }
 }

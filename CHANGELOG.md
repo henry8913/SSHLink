@@ -23,6 +23,9 @@ All notable changes to SSHLink are documented here. The format follows
 - Suggerimenti di comandi mentre si scrive, presi da cronologia, snippet e libreria, attivabili nelle impostazioni
 - Privacy manifest iOS, dichiarazione di export compliance, consenso AI esplicito e link alla privacy policy
 - Build Android release con R8 e regole ProGuard per le notifiche locali
+- Pulsante Copia/Incolla sempre visibile nell'header del terminale, con Copia selezione, Seleziona tutto e Incolla
+- Le notifiche di sessione includono anche le tab aperte non più connesse, vengono richieste al primo collegamento e sono attive di default
+- Testi selezionabili nella scheda Connection info, per copiare IP, hostname e comandi
 
 ### Changed
 

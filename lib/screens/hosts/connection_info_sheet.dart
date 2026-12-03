@@ -45,7 +45,8 @@ class _ConnectionInfoSheet extends StatelessWidget {
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
+            child: SelectionArea(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppCard(
@@ -181,7 +182,8 @@ class _ConnectionInfoSheet extends StatelessWidget {
                     ],
                   ],
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

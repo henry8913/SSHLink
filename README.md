@@ -248,6 +248,9 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 - La privacy policy completa è raggiungibile da Impostazioni → About → Privacy.
 - La build Android release usa R8 con regole ProGuard per le notifiche locali.
 
+La checklist completa per App Store Connect e Play Console è in
+[`docs/STORE-COMPLIANCE.md`](docs/STORE-COMPLIANCE.md).
+
 ## Modello di sicurezza
 
 - Host, metadati delle chiavi, snippet e impostazioni vivono in un file JSON versionato

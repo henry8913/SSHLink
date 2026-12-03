@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xterm/xterm.dart';
 
+import '../core/notifications/notification_service.dart';
 import '../data/app_state.dart';
 import '../data/models/app_settings.dart';
 import '../data/models/host.dart';
@@ -29,6 +30,7 @@ enum SessionStatus {
 
 class TerminalSession extends ChangeNotifier {
   static bool _tmuxNoteShown = false;
+  static bool _notificationsAsked = false;
 
   TerminalSession({
     required this.host,
@@ -217,6 +219,10 @@ class TerminalSession extends ChangeNotifier {
       reconnectAttempts = 0;
       _notify();
       await state.markConnected(host.id);
+      if (!_notificationsAsked && settings.sessionNotifications) {
+        _notificationsAsked = true;
+        unawaited(NotificationService.requestPermissions());
+      }
 
       _writeEnvironmentAndStartup(tmux: tmux);
       if (tmux.note != null && !_tmuxNoteShown) {

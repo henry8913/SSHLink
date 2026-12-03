@@ -216,6 +216,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: theme.foreground, onTap: _copySelection),
+                  _SelectionAction(icon: Icons.paste_rounded, label: 'Paste', foreground: theme.foreground, onTap: _pasteClipboard),
                   _SelectionAction(icon: Icons.select_all_rounded, label: 'All', foreground: theme.foreground, onTap: _selectAllText),
                   IconButton(
                     visualDensity: VisualDensity.compact,
@@ -309,6 +310,56 @@ class _TerminalScreenState extends State<TerminalScreen> {
         icon: Icons.copy_rounded,
       );
     }
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || text.isEmpty) {
+      if (mounted) showToast(context, 'Clipboard is empty', icon: Icons.content_paste_off_rounded, error: true);
+      return;
+    }
+    _session.terminal.paste(text);
+    _focusNode.requestFocus();
+    if (mounted) showToast(context, 'Pasted', icon: Icons.paste_rounded);
+  }
+
+  /// Opens the copy/paste actions from the terminal header, where they are
+  /// always visible on a phone.
+  Future<void> _showClipboard() async {
+    final session = _session;
+    final selection = session.terminalController.selection;
+    await showActionSheet(
+      context,
+      title: 'Clipboard',
+      subtitle: selection == null ? 'Select text in the terminal to copy it' : 'Text is selected',
+      actions: [
+        ActionSheetItem(
+          label: selection == null ? 'Copy visible screen' : 'Copy selection',
+          icon: Icons.copy_rounded,
+          onTap: () async {
+            final text = selection == null ? session.terminal.buffer.getText() : session.terminal.buffer.getText(selection);
+            if (text.isEmpty) {
+              if (mounted) showToast(context, 'Nothing to copy', icon: Icons.info_outline_rounded);
+              return;
+            }
+            await Clipboard.setData(ClipboardData(text: text));
+            session.terminalController.clearSelection();
+            if (mounted) showToast(context, 'Copied ${text.length} characters', icon: Icons.copy_rounded);
+          },
+        ),
+        ActionSheetItem(
+          label: 'Select all',
+          icon: Icons.select_all_rounded,
+          onTap: _selectAllText,
+        ),
+        ActionSheetItem(
+          label: 'Paste',
+          icon: Icons.paste_rounded,
+          onTap: _pasteClipboard,
+        ),
+      ],
+    );
   }
 
   /// App-level ⌘ shortcuts, matching a Mac terminal: ⌘C copy, ⌘V paste,
@@ -469,8 +520,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
           onTap: _scrollBottom,
         ),
         ActionSheetItem(
-          label: 'Copy transcript',
+          label: 'Copy selection',
+          subtitle: 'Long-press the terminal to select text',
           icon: Icons.copy_rounded,
+          onTap: _copySelection,
+        ),
+        ActionSheetItem(
+          label: 'Copy transcript',
+          icon: Icons.description_outlined,
           onTap: () async {
             final text = session.terminal.buffer.getText();
             await Clipboard.setData(ClipboardData(text: text));
@@ -481,10 +538,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ActionSheetItem(
           label: 'Paste',
           icon: Icons.paste_rounded,
-          onTap: () async {
-            final data = await Clipboard.getData(Clipboard.kTextPlain);
-            if (data?.text != null) session.sendText(data!.text!);
-          },
+          onTap: _pasteClipboard,
         ),
         ActionSheetItem(
           label: _keyBarVisible ? 'Hide key bar' : 'Show key bar',
@@ -773,6 +827,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                       onSftp: session.isDemoSession
                           ? null
                           : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
+                      onClipboard: _showClipboard,
                       onTools: () => showSessionTools(context, session),
                       onMenu: _showMenu,
                       theme: theme,
@@ -945,6 +1000,7 @@ class _TerminalHeader extends StatelessWidget {
     required this.session,
     required this.onBack,
     required this.onSftp,
+    required this.onClipboard,
     required this.onTools,
     required this.onMenu,
     required this.theme,
@@ -953,6 +1009,7 @@ class _TerminalHeader extends StatelessWidget {
   final TerminalSession session;
   final VoidCallback onBack;
   final VoidCallback? onSftp;
+  final VoidCallback onClipboard;
   final VoidCallback onTools;
   final VoidCallback onMenu;
   final TerminalTheme theme;
@@ -1012,6 +1069,14 @@ class _TerminalHeader extends StatelessWidget {
               ],
             ),
           ),
+          _DarkCircleButton(
+            icon: Icons.content_paste_rounded,
+            onTap: onClipboard,
+            foreground: foreground,
+            size: 36,
+            tooltip: 'Copy and paste',
+          ),
+          const SizedBox(width: 6),
           _DarkCircleButton(
             icon: Icons.widgets_outlined,
             onTap: onTools,
