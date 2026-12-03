@@ -41,6 +41,46 @@ class SessionManager extends ChangeNotifier {
     return null;
   }
 
+  void _persistTabs() {
+    final ids = <String>[];
+    for (final session in _sessions) {
+      if (!session.isDemoSession && !ids.contains(session.host.id)) ids.add(session.host.id);
+    }
+    final active = byId(_activeId);
+    final activeHost = active != null && !active.isDemoSession ? active.host.id : null;
+    unawaited(state.setOpenSessionState(ids, activeHost));
+  }
+
+  Future<TerminalSession?> restoreOpenSessions() async {
+    if (_sessions.isNotEmpty) return active;
+    if (!state.settings.autoReconnect) return null;
+    final ids = state.openHostIds;
+    if (ids.isEmpty) return null;
+    for (final id in ids) {
+      final host = state.hostById(id);
+      if (host != null) await openHost(host);
+    }
+    final activeHost = state.activeHostId;
+    if (activeHost != null) {
+      for (final session in _sessions) {
+        if (session.host.id == activeHost) {
+          _activeId = session.id;
+          break;
+        }
+      }
+    }
+    notifyListeners();
+    _persistTabs();
+    return active;
+  }
+
+  Future<void> reconnectOpenSessions() async {
+    for (final session in List<TerminalSession>.from(_sessions)) {
+      if (session.isDemoSession || session.isBusy) continue;
+      await session.forceReconnect();
+    }
+  }
+
   Future<TerminalSession> openHost(Host host, {bool demo = false, bool reuseConnected = true}) async {
     if (reuseConnected && !demo) {
       final existing = sessionForHost(host.id);
@@ -63,6 +103,7 @@ class SessionManager extends ChangeNotifier {
     if (!demo) {
       unawaited(session.connect());
     }
+    _persistTabs();
     return session;
   }
 
@@ -87,6 +128,7 @@ class SessionManager extends ChangeNotifier {
     _sessions.add(session);
     _activeId = session.id;
     notifyListeners();
+    _persistTabs();
     return session;
   }
 
@@ -94,6 +136,7 @@ class SessionManager extends ChangeNotifier {
     if (byId(id) == null) return;
     _activeId = id;
     notifyListeners();
+    _persistTabs();
   }
 
   Future<void> close(String id) async {
@@ -104,9 +147,11 @@ class SessionManager extends ChangeNotifier {
       _activeId = _sessions.isEmpty ? null : _sessions[(index - 1).clamp(0, _sessions.length - 1)].id;
     }
     notifyListeners();
+    _persistTabs();
     await session.disconnect();
     session.dispose();
     notifyListeners();
+    _persistTabs();
   }
 
   Future<void> closeAll() async {
@@ -114,6 +159,7 @@ class SessionManager extends ChangeNotifier {
     _sessions.clear();
     _activeId = null;
     notifyListeners();
+    _persistTabs();
     for (final session in all) {
       await session.disconnect();
       session.dispose();

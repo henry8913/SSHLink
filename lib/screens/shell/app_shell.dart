@@ -28,13 +28,20 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final state = context.read<AppState>();
-      if (!_demoOnLaunch && !state.pendingDemo) return;
-      state.pendingDemo = false;
-      final session = context.read<SessionManager>().openDemo();
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: session)));
+      if (_demoOnLaunch || state.pendingDemo) {
+        state.pendingDemo = false;
+        final session = context.read<SessionManager>().openDemo();
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: session)));
+        return;
+      }
+      final restored = await context.read<SessionManager>().restoreOpenSessions();
+      if (restored != null && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: restored)));
+      }
     });
   }
 

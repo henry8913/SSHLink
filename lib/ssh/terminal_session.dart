@@ -716,6 +716,16 @@ class TerminalSession extends ChangeNotifier {
     _notify();
   }
 
+  /// Closes the current transport and opens a new one, keeping the terminal
+  /// buffer and the tab. Used after the app returns from the background.
+  Future<void> forceReconnect() async {
+    if (isDemo || isBusy) return;
+    if (isConnected) {
+      await disconnect();
+    }
+    await connect();
+  }
+
   Future<void> disconnect() async {
     _closingIntentionally = true;
     await _stdoutSub?.cancel();

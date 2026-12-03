@@ -19,6 +19,8 @@ class AppData {
     List<KnownHost>? knownHosts,
     List<ForwardRule>? forwards,
     List<CommandHistoryEntry>? history,
+    List<String>? openHostIds,
+    this.activeHostId,
     AppSettings? settings,
   })  : hosts = hosts ?? <Host>[],
         groups = groups ?? <HostGroup>[],
@@ -27,6 +29,7 @@ class AppData {
         knownHosts = knownHosts ?? <KnownHost>[],
         forwards = forwards ?? <ForwardRule>[],
         history = history ?? <CommandHistoryEntry>[],
+        openHostIds = openHostIds ?? <String>[],
         settings = settings ?? const AppSettings();
 
   final List<Host> hosts;
@@ -36,6 +39,8 @@ class AppData {
   final List<KnownHost> knownHosts;
   final List<ForwardRule> forwards;
   final List<CommandHistoryEntry> history;
+  final List<String> openHostIds;
+  String? activeHostId;
   AppSettings settings;
 
   Map<String, dynamic> toJson() => {
@@ -46,6 +51,8 @@ class AppData {
         'knownHosts': knownHosts.map((e) => e.toJson()).toList(),
         'forwards': forwards.map((e) => e.toJson()).toList(),
         'history': history.map((e) => e.toJson()).toList(),
+        'openHostIds': openHostIds,
+        'activeHostId': activeHostId,
         'settings': settings.toJson(),
       };
 
@@ -63,6 +70,8 @@ class AppData {
       knownHosts: parseList(json['knownHosts'], KnownHost.fromJson),
       forwards: parseList(json['forwards'], ForwardRule.fromJson),
       history: parseList(json['history'], CommandHistoryEntry.fromJson),
+      openHostIds: json['openHostIds'] is List ? (json['openHostIds'] as List).whereType<String>().toList() : <String>[],
+      activeHostId: json['activeHostId'] is String ? json['activeHostId'] as String : null,
       settings: json['settings'] is Map
           ? AppSettings.fromJson((json['settings'] as Map).map((k, v) => MapEntry(k.toString(), v)))
           : const AppSettings(),

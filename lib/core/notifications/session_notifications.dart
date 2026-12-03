@@ -19,6 +19,7 @@ class SessionNotifications extends StatefulWidget {
 
 class _SessionNotificationsState extends State<SessionNotifications> with WidgetsBindingObserver {
   bool _notifiedForBackground = false;
+  DateTime? _backgroundedAt;
 
   @override
   void initState() {
@@ -37,13 +38,18 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
     switch (state) {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
+        _backgroundedAt ??= DateTime.now();
         if (_notifiedForBackground) return;
         _notifiedForBackground = true;
         _show();
       case AppLifecycleState.resumed:
         _notifiedForBackground = false;
+        final since = _backgroundedAt;
+        _backgroundedAt = null;
         NotificationService.clearSession();
-        _reconnect();
+        if (since != null && DateTime.now().difference(since).inSeconds >= 2) {
+          _reconnect();
+        }
       case AppLifecycleState.detached:
         _notifiedForBackground = false;
         NotificationService.clearSession();
@@ -57,12 +63,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
     if (!settings.autoReconnect) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
       if (!mounted) return;
-      final manager = context.read<SessionManager>();
-      for (final session in manager.sessions) {
-        if (session.canReconnect) {
-          unawaited(manager.reconnect(session.id));
-        }
-      }
+      unawaited(context.read<SessionManager>().reconnectOpenSessions());
     });
   }
 

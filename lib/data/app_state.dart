@@ -41,6 +41,8 @@ class AppState extends ChangeNotifier {
   List<KnownHost> get knownHosts => List.unmodifiable(_data.knownHosts);
   List<ForwardRule> get forwards => List.unmodifiable(_data.forwards);
   List<CommandHistoryEntry> get history => List.unmodifiable(_data.history);
+  List<String> get openHostIds => List.unmodifiable(_data.openHostIds);
+  String? get activeHostId => _data.activeHostId;
 
   bool get hasAnyHosts => _data.hosts.isNotEmpty;
   bool get onboardingComplete => _data.settings.onboardingComplete;
@@ -189,6 +191,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> deleteHost(String id) async {
     _data.hosts.removeWhere((h) => h.id == id);
+    _data.openHostIds.removeWhere((hostId) => hostId == id);
+    if (_data.activeHostId == id) _data.activeHostId = null;
     _data.forwards.removeWhere((f) => f.hostId == id);
     await vault.remove(SecretKeys.hostPassword(id));
     _data.history.removeWhere((h) => h.hostId == id);
@@ -429,6 +433,17 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // History
   // ---------------------------------------------------------------------------
+
+  Future<void> setOpenSessionState(List<String> hostIds, String? activeHostId) async {
+    final sameIds = _data.openHostIds.length == hostIds.length &&
+        List.generate(hostIds.length, (index) => _data.openHostIds[index] == hostIds[index]).every((same) => same);
+    if (sameIds && _data.activeHostId == activeHostId) return;
+    _data.openHostIds
+      ..clear()
+      ..addAll(hostIds);
+    _data.activeHostId = activeHostId;
+    _changed();
+  }
 
   Future<void> deleteHistoryEntry(String id) async {
     _data.history.removeWhere((entry) => entry.id == id);

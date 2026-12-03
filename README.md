@@ -39,6 +39,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **AI opzionale** — genera comandi dal linguaggio naturale con la tua API key; nessuna esecuzione automatica
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
+- **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente
 
 ## Su desktop
 

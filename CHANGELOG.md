@@ -16,6 +16,7 @@ All notable changes to SSHLink are documented here. The format follows
 - Blocco app con Face ID, Touch ID o PIN e auto-lock configurabile
 - Le password e gli input nascosti non vengono salvati nella cronologia; le voci si possono eliminare singolarmente
 - Notifica locale quando una sessione SSH resta aperta in background
+- Le tab SSH aperte vengono salvate e ripristinate al riavvio, con riconnessione automatica al rientro
 - Decodifica UTF-8 in streaming per output remoto con caratteri multibyte
 
 ### Changed
