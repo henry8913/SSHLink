@@ -728,15 +728,19 @@ class TerminalSession extends ChangeNotifier {
 
   Future<void> disconnect() async {
     _closingIntentionally = true;
-    await _stdoutSub?.cancel();
-    await _stderrSub?.cancel();
+    try {
+      await _stdoutSub?.cancel().timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    try {
+      await _stderrSub?.cancel().timeout(const Duration(seconds: 2));
+    } catch (_) {}
     _stdoutSub = null;
     _stderrSub = null;
     try {
-      _shell?.close();
+      await Future<void>.sync(() => _shell?.close()).timeout(const Duration(seconds: 2));
     } catch (_) {}
     try {
-      await _client?.close();
+      await _client?.close().timeout(const Duration(seconds: 2));
     } catch (_) {}
     _teardown();
     if (status != SessionStatus.failed) {

@@ -53,7 +53,7 @@ class SessionManager extends ChangeNotifier {
 
   Future<TerminalSession?> restoreOpenSessions() async {
     if (_sessions.isNotEmpty) return active;
-    if (!state.settings.autoReconnect) return null;
+    if (!state.settings.resumeSessions) return null;
     final ids = state.openHostIds;
     if (ids.isEmpty) return null;
     for (final id in ids) {
@@ -77,7 +77,7 @@ class SessionManager extends ChangeNotifier {
   Future<void> reconnectOpenSessions() async {
     for (final session in List<TerminalSession>.from(_sessions)) {
       if (session.isDemoSession || session.isBusy) continue;
-      await session.forceReconnect();
+      unawaited(session.forceReconnect());
     }
   }
 

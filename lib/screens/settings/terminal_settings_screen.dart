@@ -246,8 +246,8 @@ class TerminalSettingsScreen extends StatelessWidget {
                           AppSwitchRow(
                             title: 'Reconnect on return',
                             subtitle: 'Restore dropped SSH sessions when you come back to the app',
-                            value: settings.autoReconnect,
-                            onChanged: (value) => app.updateSettings(settings.copyWith(autoReconnect: value)),
+                            value: settings.resumeSessions,
+                            onChanged: (value) => app.updateSettings(settings.copyWith(resumeSessions: value)),
                             icon: Icons.refresh_rounded,
                           ),
                           AppSwitchRow(

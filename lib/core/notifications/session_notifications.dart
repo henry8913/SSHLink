@@ -60,7 +60,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
 
   void _reconnect() {
     final settings = context.read<AppState>().settings;
-    if (!settings.autoReconnect) return;
+    if (!settings.resumeSessions) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
       if (!mounted) return;
       unawaited(context.read<SessionManager>().reconnectOpenSessions());
