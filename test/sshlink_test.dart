@@ -7,6 +7,7 @@ import 'package:sshlink/core/theme/app_theme.dart';
 import 'package:sshlink/core/theme/terminal_themes.dart';
 import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
+import 'package:sshlink/ssh/ssh_config_export.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/ssh/tmux_provisioner.dart';
 import 'package:sshlink/ssh/command_suggestions.dart';
@@ -69,9 +70,9 @@ void main() {
       expect(AiCommandGenerator.endpoint('https://example.com/custom/chat/completions').path, '/custom/chat/completions');
       expect(AiCommandGenerator.endpoint('https://openrouter.ai/api/v1').path, '/api/v1/chat/completions');
       expect(AiCommandGenerator.anthropicEndpoint('https://api.anthropic.com').path, '/v1/messages');
-      final gemini = AiCommandGenerator.geminiEndpoint('https://generativelanguage.googleapis.com', 'gemini-2.5-flash', 'secret');
+      final gemini = AiCommandGenerator.geminiEndpoint('https://generativelanguage.googleapis.com', 'gemini-2.5-flash');
       expect(gemini.path, '/v1beta/models/gemini-2.5-flash:generateContent');
-      expect(gemini.queryParameters['key'], 'secret');
+      expect(gemini.queryParameters.containsKey('key'), isFalse);
     });
 
     test('parses JSON and flags dangerous commands', () {
@@ -116,6 +117,31 @@ Host *
       expect(hosts.first.identityFile, '~/.ssh/id_ed25519');
       expect(hosts.last.port, 22);
       expect(hosts.last.user, 'pi');
+    });
+  });
+
+  group('ssh config export', () {
+    test('round trips hosts through the parser', () {
+      final hosts = [
+        Host(
+          id: '1',
+          label: 'Prod API',
+          address: '10.0.0.5',
+          username: 'deploy',
+          port: 2222,
+          keepAliveSeconds: 30,
+          notes: 'behind the bastion',
+        ),
+        Host(id: '2', label: 'Home', address: '192.168.1.10'),
+      ];
+      final parsed = parseSshConfig(exportSshConfig(hosts));
+      expect(parsed.length, 2);
+      expect(parsed.first.alias, 'Prod-API');
+      expect(parsed.first.hostName, '10.0.0.5');
+      expect(parsed.first.user, 'deploy');
+      expect(parsed.first.port, 2222);
+      expect(parsed.last.alias, 'Home');
+      expect(parsed.last.port, 22);
     });
   });
 

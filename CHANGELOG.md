@@ -33,6 +33,11 @@ All notable changes to SSHLink are documented here. The format follows
 - Cinque font da programmazione inclusi e selezione del font del terminale, con import di .ttf/.otf esterni
 - Tema terminale Custom con tutti i colori modificabili, import/export JSON e condivisione dello schema
 - I suggerimenti includono i comandi disponibili sul server, letti da `compgen -c`, senza AI
+- Export della configurazione SSH per riusare gli host con OpenSSH
+- Protezione dal data loss del vault: niente rigenerazione silenziosa della chiave, backup del blob corrotto e blocco della sovrascrittura
+- Export dei segreti annullabile senza fallback in chiaro; il ripristino senza segreti disattiva l'app lock e ricarica font e tema
+- Al rientro vengono riconnesse solo le sessioni cadute
+- Le richieste AI richiedono HTTPS fuori dalla rete locale; chiave Gemini in header
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
 ### Changed

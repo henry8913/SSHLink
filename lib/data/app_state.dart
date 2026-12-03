@@ -12,6 +12,7 @@ import 'models/host.dart';
 import 'models/snippet.dart';
 import 'models/ssh_key.dart';
 import 'starter_commands.dart';
+import '../core/fonts/font_catalog.dart';
 import '../core/theme/terminal_themes.dart';
 import 'store.dart';
 import 'vault.dart';
@@ -590,6 +591,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> importJson(String raw, {bool includeSecrets = false}) async {
     _data = await store.importData(raw, includeSecrets: includeSecrets);
+    if (!includeSecrets) {
+      // The PIN lives in the secret vault, so a secrets-free restore would
+      // otherwise leave app lock enabled without any way to unlock it.
+      _data.settings = _data.settings.copyWith(
+        appLockEnabled: false,
+        appLockTimeoutSeconds: 0,
+      );
+    }
+    TerminalPalette.customColors = _data.settings.customTerminalColors;
+    await FontManager.loadAll(_data.settings.importedFonts);
     _changed();
   }
 
@@ -601,6 +612,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> reload() async {
     _data = await store.load();
+    TerminalPalette.customColors = _data.settings.customTerminalColors;
     _changed();
   }
 

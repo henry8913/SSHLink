@@ -44,6 +44,9 @@ class _SshLinkAppState extends State<SshLinkApp> {
       final store = await LocalStore.open();
       final state = AppState(store: store);
       await state.load();
+      if (state.lastError != null) {
+        throw StateError(state.lastError!);
+      }
       await state.ensureSessionDefaults();
       await state.ensureCommandLibrary();
       await FontManager.loadAll(state.settings.importedFonts);

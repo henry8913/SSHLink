@@ -201,8 +201,8 @@ class AiCommandGenerator {
   }) async {
     if (apiKey.isEmpty) throw const AiException('Add the Gemini API key in AI settings.');
     final decoded = await _post(
-      geminiEndpoint(baseUrl, model, apiKey),
-      const {},
+      geminiEndpoint(baseUrl, model),
+      {'x-goog-api-key': apiKey},
       {
         'systemInstruction': {
           'parts': [
@@ -239,6 +239,9 @@ class AiCommandGenerator {
     Map<String, Object?> body,
     Duration timeout,
   ) async {
+    if (uri.scheme != 'https' && !_isLocalHost(uri.host)) {
+      throw const AiException('Use an https:// endpoint for AI requests.');
+    }
     final client = HttpClient()..connectionTimeout = timeout;
     try {
       final request = await client.postUrl(uri).timeout(timeout);
@@ -259,6 +262,19 @@ class AiCommandGenerator {
     }
   }
 
+  static bool _isLocalHost(String host) {
+    if (host == 'localhost' || host == '127.0.0.1' || host == '::1' || host.endsWith('.local')) return true;
+    if (host.startsWith('10.') || host.startsWith('192.168.')) return true;
+    if (host.startsWith('172.')) {
+      final parts = host.split('.');
+      if (parts.length > 1) {
+        final second = int.tryParse(parts[1]) ?? 0;
+        return second >= 16 && second <= 31;
+      }
+    }
+    return false;
+  }
+
   static Uri anthropicEndpoint(String baseUrl) {
     var base = baseUrl.trim();
     if (base.isEmpty) base = AiProvider.anthropic.defaultBaseUrl;
@@ -270,7 +286,7 @@ class AiCommandGenerator {
     return Uri.parse('$base/v1/messages');
   }
 
-  static Uri geminiEndpoint(String baseUrl, String model, String apiKey) {
+  static Uri geminiEndpoint(String baseUrl, String model) {
     final cleanModel = model.trim().replaceFirst(RegExp(r'^models/'), '');
     var base = baseUrl.trim();
     if (base.isEmpty) base = AiProvider.gemini.defaultBaseUrl;
@@ -280,7 +296,7 @@ class AiCommandGenerator {
     final path = base.endsWith('/v1beta')
         ? '$base/models/$cleanModel:generateContent'
         : '$base/v1beta/models/$cleanModel:generateContent';
-    return Uri.parse(path).replace(queryParameters: {'key': apiKey});
+    return Uri.parse(path);
   }
 
   static Uri endpoint(String baseUrl) {

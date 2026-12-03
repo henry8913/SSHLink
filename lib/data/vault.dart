@@ -31,8 +31,12 @@ class SecretVault {
   Uint8List? _masterKey;
   String _keySource = 'file';
   bool _initialized = false;
+  bool _loadFailed = false;
+  String? _loadError;
 
   bool get isInitialized => _initialized;
+  bool get loadFailed => _loadFailed;
+  String? get loadError => _loadError;
   String get keySource => _keySource;
   int get secretCount => _secrets.length;
 
@@ -46,10 +50,27 @@ class SecretVault {
 
     final meta = await _readSecurityMeta();
     _keySource = meta['keySource'] as String? ?? '';
+    final hasVault = await _vaultFile.exists() && await _vaultFile.length() > 0;
 
     if (_keySource.isEmpty) {
-      _keySource = await _provisionKey();
-      await _writeSecurityMeta();
+      // A vault without a recorded key source means the key was lost (device
+      // restore, keychain reset). Never replace it with a fresh key: that
+      // would silently destroy every saved password and private key.
+      if (hasVault) {
+        final recovered = await _readKey('secure') ?? await _readKey('file');
+        if (recovered == null) {
+          _loadFailed = true;
+          _loadError = 'The vault key is missing. The encrypted vault was kept intact.';
+          _initialized = true;
+          return;
+        }
+        _masterKey = recovered;
+        _keySource = await _readKey('secure') != null ? 'secure' : 'file';
+        await _writeSecurityMeta();
+      } else {
+        _keySource = await _provisionKey();
+        await _writeSecurityMeta();
+      }
     } else {
       _masterKey = await _readKey(_keySource);
       if (_masterKey == null) {
@@ -61,6 +82,11 @@ class SecretVault {
           _masterKey = key;
           _keySource = alternate;
           await _writeSecurityMeta();
+        } else if (hasVault) {
+          _loadFailed = true;
+          _loadError = 'The vault key is missing. The encrypted vault was kept intact.';
+          _initialized = true;
+          return;
         } else {
           _masterKey = _randomKey();
           await _storeKey(_keySource, _masterKey!);
@@ -172,14 +198,23 @@ class SecretVault {
         }
       }
     } catch (_) {
-      // A corrupted vault must not prevent the app from starting. Existing
-      // secrets stay unavailable and the next save replaces the blob.
+      // Keep the encrypted blob intact and refuse to overwrite it. Silently
+      // starting with an empty vault would destroy every stored secret on the
+      // next save.
+      _loadFailed = true;
+      _loadError = 'The encrypted vault could not be unlocked.';
       _secrets.clear();
+      try {
+        final backup = File('${_vaultFile.path}.corrupt.${DateTime.now().millisecondsSinceEpoch}');
+        await _vaultFile.copy(backup.path);
+      } catch (_) {
+        // A backup copy is best effort.
+      }
     }
   }
 
   Future<void> save() async {
-    if (!_initialized) return;
+    if (!_initialized || _loadFailed || _masterKey == null) return;
     final plain = utf8.encode(jsonEncode(_secrets));
     final box = await _algorithm.encrypt(plain, secretKey: SecretKey(_masterKey!));
     final bytes = box.concatenation();

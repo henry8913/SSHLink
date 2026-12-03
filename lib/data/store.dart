@@ -104,6 +104,10 @@ class LocalStore {
   }
 
   Future<AppData> load() async {
+    await vault.init();
+    if (vault.loadFailed) {
+      throw StateError(vault.loadError ?? 'The encrypted vault could not be unlocked.');
+    }
     if (!await _file.exists()) return AppData();
     try {
       final raw = await _file.readAsString();

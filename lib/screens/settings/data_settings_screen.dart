@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
@@ -12,6 +12,7 @@ import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../data/models/host.dart';
+import '../../ssh/ssh_config_export.dart';
 import '../../ssh/ssh_config_parser.dart';
 
 class DataSettingsScreen extends StatefulWidget {
@@ -53,13 +54,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         uri = null;
       }
       if (uri == null) {
-        final dir = await app.store.directory.create(recursive: true);
-        final file = File('${dir.path}/$name');
-        await file.writeAsString(json);
-        if (mounted) {
-          await Clipboard.setData(ClipboardData(text: file.path));
-          if (mounted) showToast(context, 'Backup saved to app data', icon: Icons.download_done_rounded);
-        }
+        if (mounted) showToast(context, 'Export cancelled', icon: Icons.info_outline_rounded);
       } else if (mounted) {
         showToast(context, 'Backup exported', icon: Icons.check_rounded);
       }
@@ -204,6 +199,35 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       }
     } catch (error) {
       if (mounted) showToast(context, 'Could not import the file: $error', icon: Icons.error_outline_rounded, error: true);
+    }
+  }
+
+  Future<void> _exportSshConfig() async {
+    final app = context.read<AppState>();
+    if (app.hosts.isEmpty) {
+      showToast(context, 'No hosts to export', icon: Icons.info_outline_rounded);
+      return;
+    }
+    final content = exportSshConfig(app.hosts);
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      final uri = await FilePicker.saveFile(
+        fileName: 'sshlink-config',
+        bytes: utf8.encode(content),
+        mimeType: 'text/plain',
+        dialogTitle: 'Save SSH config',
+      );
+      if (uri == null) {
+        await SharePlus.instance.share(ShareParams(
+          text: content,
+          subject: 'SSHLink SSH config',
+          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ));
+      } else if (mounted) {
+        showToast(context, 'SSH config exported', icon: Icons.check_rounded);
+      }
+    } catch (error) {
+      if (mounted) showToast(context, 'Export failed: $error', icon: Icons.error_outline_rounded, error: true);
     }
   }
 
@@ -398,6 +422,13 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
                             label: 'Choose SSH config',
                             icon: Icons.upload_file_rounded,
                             onPressed: _busy ? null : _importSshConfig,
+                            height: 46,
+                          ),
+                          const SizedBox(height: 8),
+                          SecondaryButton(
+                            label: 'Export SSH config',
+                            icon: Icons.download_rounded,
+                            onPressed: _busy ? null : _exportSshConfig,
                             height: 46,
                           ),
                         ],

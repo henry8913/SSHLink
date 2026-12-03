@@ -63,7 +63,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - scrollback con trascinamento touch o rotellina del mouse/trackpad
 
 **Host, chiavi e sicurezza**
-- import degli host da un file `~/.ssh/config` (HostName, User, Port, IdentityFile)
+- import degli host da `~/.ssh/config` e export della configurazione per tornare a OpenSSH
 - known hosts con trust-on-first-use e avviso bloccante se la chiave cambia
 - generazione Ed25519, import di chiavi OpenSSH/RSA/EC, export della chiave privata su file o negli appunti
 - rilevamento del server con `whoami`, `hostname`, `hostname -I` e `ifconfig.me` opzionale
@@ -250,6 +250,14 @@ flutter build linux --release
 `libsecret-1-dev` è richiesto da `flutter_secure_storage`; senza un secret service
 attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 
+## Robustezza dei dati
+
+- se la chiave del vault non è disponibile (ripristino del telefono, keychain svuotato) l'app **non genera una nuova chiave** e non sovrascrive il vault: mostra un errore e conserva il blob cifrato
+- un vault corrotto viene copiato in `vault.bin.corrupt.<timestamp>` prima di qualsiasi intervento
+- l'export di un backup con segreti non usa mai un fallback in chiaro nella memoria dell'app
+- il rientro in primo piano riconnette solo le sessioni davvero cadute, senza uccidere quelle ancora attive
+- le richieste AI non accettano endpoint in chiaro fuori dalla rete locale e la chiave Gemini viaggia in header, non nell'URL
+
 ## Privacy e conformità store
 
 - `ios/Runner/PrivacyInfo.xcprivacy` dichiara le required-reason API usate (UserDefaults, timestamp e spazio su disco) e nessun tracciamento.
@@ -284,7 +292,7 @@ La checklist completa per App Store Connect e Play Console è in
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 46 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 47 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

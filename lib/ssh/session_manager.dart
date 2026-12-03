@@ -77,7 +77,10 @@ class SessionManager extends ChangeNotifier {
   Future<void> reconnectOpenSessions() async {
     for (final session in List<TerminalSession>.from(_sessions)) {
       if (session.isDemoSession || session.isBusy) continue;
-      unawaited(session.forceReconnect());
+      // Only rebuild sessions whose socket actually dropped. Reconnecting a
+      // healthy session would kill whatever is running in it (and without
+      // tmux the process cannot be recovered).
+      if (session.canReconnect) unawaited(session.forceReconnect());
     }
   }
 
