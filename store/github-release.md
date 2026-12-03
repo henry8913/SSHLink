@@ -21,6 +21,8 @@ Android, macOS, Windows e Linux.
 - Blocco app con Face ID, Touch ID o PIN e auto-lock
 - Notifica locale per sessioni SSH attive in background
 - Sessioni persistenti: al rientro l'app riconnette tutte le tab e ritrova la stessa shell, con tmux preparato automaticamente su Linux e macOS
+- Selezione del testo con pressione prolungata, maniglie e barra Copia
+- Suggerimenti di comandi da cronologia, snippet e libreria mentre si scrive
 - Demo sandbox utilizzabile senza un server
 
 ## Download

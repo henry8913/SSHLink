@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' show TerminalView;
@@ -11,6 +12,7 @@ import 'package:sshlink/data/store.dart';
 import 'package:sshlink/data/vault.dart';
 import 'package:sshlink/screens/shell/app_shell.dart';
 import 'package:sshlink/screens/terminal/terminal_screen.dart';
+import 'package:xterm/xterm.dart' show SelectionMode;
 import 'package:sshlink/screens/keychain/keychain_screen.dart';
 import 'package:sshlink/screens/keychain/key_editor_screen.dart';
 import 'package:sshlink/screens/forwards/forwards_screen.dart';
@@ -697,5 +699,72 @@ void main() {
     expect(find.text('93.45.23.9'), findsOneWidget);
     expect(find.text('192.168.1.50'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('typing shows command suggestions and completes them', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final demo = harness.sessions.openDemo();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: TerminalScreen(session: demo),
+      ),
+    ));
+    await _settle(tester);
+
+    demo.terminal.textInput('dock');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(demo.typedLine, 'dock');
+    expect(find.textContaining('docker images'), findsOneWidget);
+
+    await tester.tap(find.textContaining('docker images').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(demo.typedLine, 'docker images');
+  });
+
+  testWidgets('terminal selection shows the copy bar and copies', (tester) async {
+    _setSurface(tester, const Size(390, 844));
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final demo = harness.sessions.openDemo();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: TerminalScreen(session: demo),
+      ),
+    ));
+    await _settle(tester);
+    demo.terminal.write('hello selectable world\r\n');
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final buffer = demo.terminal.buffer;
+    final row = buffer.getText().split('\n').indexWhere((line) => line.contains('hello selectable'));
+    expect(row, greaterThanOrEqualTo(0));
+    demo.terminalController.setSelection(
+      buffer.createAnchor(0, row),
+      buffer.createAnchor(10, row),
+      mode: SelectionMode.line,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+
+    await tester.tap(find.text('Copy'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('Copied'), findsOneWidget);
+    expect(demo.terminalController.selection, isNull);
   });
 }

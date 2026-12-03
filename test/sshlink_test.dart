@@ -9,6 +9,7 @@ import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/ssh/tmux_provisioner.dart';
+import 'package:sshlink/ssh/command_suggestions.dart';
 import 'package:sshlink/core/theme/app_colors.dart';
 import 'package:sshlink/core/widgets/ui.dart';
 import 'package:sshlink/data/models/app_settings.dart';
@@ -125,6 +126,33 @@ Host *
       expect(looksLikePasswordPrompt('New password: '), isTrue);
       expect(looksLikePasswordPrompt(r'user@host:~$ '), isFalse);
       expect(looksLikePasswordPrompt('password: example output'), isFalse);
+    });
+  });
+
+  group('command suggestions', () {
+    const pool = [
+      CommandSuggestion(command: 'docker ps'),
+      CommandSuggestion(command: 'docker ps -a', source: 'history'),
+      CommandSuggestion(command: 'docker images'),
+      CommandSuggestion(command: 'ls -la'),
+      CommandSuggestion(command: 'Docker compose up -d'),
+    ];
+
+    test('only completes the prefix and ranks short commands first', () {
+      final result = suggestCommands('dock', pool);
+      expect(result.map((item) => item.command).toList(),
+          ['docker ps', 'docker ps -a', 'docker images', 'Docker compose up -d']);
+    });
+
+    test('is case insensitive and skips exact matches', () {
+      expect(suggestCommands('DOCKER PS', pool).map((item) => item.command).toList(), ['docker ps -a']);
+      expect(suggestCommands('docker ps', pool).map((item) => item.command), isNot(contains('docker ps')));
+    });
+
+    test('needs at least two characters and removes duplicates', () {
+      expect(suggestCommands('d', pool), isEmpty);
+      final duplicate = suggestCommands('doc', [...pool, const CommandSuggestion(command: 'docker ps')]);
+      expect(duplicate.where((item) => item.command == 'docker ps').length, 1);
     });
   });
 

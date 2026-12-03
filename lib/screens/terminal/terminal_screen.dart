@@ -27,6 +27,7 @@ import 'extended_keys_sheet.dart';
 import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
 import 'terminal_key_bar.dart';
+import 'terminal_suggestion_bar.dart';
 
 class TerminalScreen extends StatefulWidget {
   const TerminalScreen({super.key, required this.session});
@@ -40,7 +41,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
   late TerminalSession _session;
   final FocusNode _focusNode = FocusNode();
   final ScrollController _terminalScroll = ScrollController();
+  final GlobalKey _terminalAreaKey = GlobalKey();
+  final GlobalKey<TerminalViewState> _terminalViewKey = GlobalKey<TerminalViewState>();
   bool _keyBarVisible = true;
+  bool _hadSelection = false;
   Timer? _ticker;
 
   // Fallback for full-screen TUIs (htop, ...) that do not enable
@@ -57,6 +61,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session = widget.session;
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
+    _session.terminalController.addListener(_onSelectionChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -67,6 +72,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   @override
   void dispose() {
+    _session.terminalController.removeListener(_onSelectionChanged);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _ticker?.cancel();
@@ -95,6 +101,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _onTuiPointerMove(PointerMoveEvent event) {
     if (event.kind != PointerDeviceKind.touch || _tuiPointers != 1) return;
+    if (_session.terminalController.selection != null) return;
     if (!_shouldPageScroll(_session.terminal)) return;
     final step = _tuiStep(touch: true);
     _tuiDrag += event.delta.dy;
@@ -138,6 +145,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _switchTo(TerminalSession session) {
+    _session.terminalController.removeListener(_onSelectionChanged);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _session.ctrlActive = false;
@@ -147,6 +155,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
     setState(() => _session = session);
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
+    _session.terminalController.addListener(_onSelectionChanged);
+    _hadSelection = _session.terminalController.selection != null;
     context.read<SessionManager>().activate(session.id);
     _focusNode.requestFocus();
   }
@@ -162,6 +172,145 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session.sendTerminalReply(response);
   }
 
+  /// Selection handles and the copy bar drawn over the terminal, so selecting
+  /// text feels like native text on iOS instead of a hidden terminal feature.
+  List<Widget> _selectionOverlay(TerminalTheme theme) {
+    final selection = _session.terminalController.selection;
+    if (selection == null) return const [];
+    final view = _terminalViewKey.currentState;
+    final area = _terminalAreaKey.currentContext?.findRenderObject();
+    if (view == null || area is! RenderBox || !area.hasSize) return const [];
+    final render = view.renderTerminal;
+    if (!render.hasSize) return const [];
+
+    final range = selection.normalized;
+    Offset positionOf(CellOffset cell) {
+      final global = render.localToGlobal(render.getOffset(cell));
+      return area.globalToLocal(global);
+    }
+
+    final start = positionOf(range.begin);
+    final end = positionOf(range.end);
+    return _selectionWidgets(theme, start, end, render.lineHeight);
+  }
+
+  List<Widget> _selectionWidgets(TerminalTheme theme, Offset start, Offset end, double lineHeight) {
+    return [
+      Positioned(
+        top: 6,
+        left: 6,
+        right: 6,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Material(
+            color: theme.background.withValues(alpha: 0.97),
+            elevation: 8,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.foreground.withValues(alpha: 0.14)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: theme.foreground, onTap: _copySelection),
+                  _SelectionAction(icon: Icons.select_all_rounded, label: 'All', foreground: theme.foreground, onTap: _selectAllText),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.close_rounded, size: 18, color: theme.foreground.withValues(alpha: 0.7)),
+                    onPressed: () => _session.terminalController.clearSelection(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      _handle(isStart: true, position: Offset(start.dx, start.dy + lineHeight / 2), theme: theme),
+      _handle(isStart: false, position: Offset(end.dx, end.dy + lineHeight / 2), theme: theme),
+    ];
+  }
+
+  Widget _handle({required bool isStart, required Offset position, required TerminalTheme theme}) {
+    return Positioned(
+      left: position.dx - 9,
+      top: position.dy - 9,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanUpdate: (details) => _dragSelectionHandle(isStart, details.globalPosition),
+        child: Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: theme.cursor,
+            shape: BoxShape.circle,
+            border: Border.all(color: theme.background, width: 2),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 5)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _dragSelectionHandle(bool isStart, Offset globalPosition) {
+    final view = _terminalViewKey.currentState;
+    final selection = _session.terminalController.selection;
+    if (view == null || selection == null) return;
+    final render = view.renderTerminal;
+    final fixed = isStart ? selection.normalized.end : selection.normalized.begin;
+    final cell = render.getCellOffset(render.globalToLocal(globalPosition));
+    var begin = isStart ? cell : fixed;
+    var end = isStart ? fixed : cell;
+    if (end.isBefore(begin)) {
+      final swap = begin;
+      begin = end;
+      end = swap;
+    }
+    final buffer = _session.terminal.buffer;
+    _session.terminalController.setSelection(
+      buffer.createAnchorFromOffset(begin),
+      buffer.createAnchorFromOffset(end),
+      mode: SelectionMode.line,
+    );
+  }
+
+  void _onSelectionChanged() {
+    final has = _session.terminalController.selection != null;
+    if (has && !_hadSelection && context.read<AppState>().settings.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+    _hadSelection = has;
+    if (mounted) setState(() {});
+  }
+
+  void _selectAllText() {
+    final terminal = _session.terminal;
+    final first = terminal.buffer.height - terminal.viewHeight;
+    _session.terminalController.setSelection(
+      terminal.buffer.createAnchor(0, first < 0 ? 0 : first),
+      terminal.buffer.createAnchor(terminal.viewWidth, terminal.buffer.height - 1),
+      mode: SelectionMode.line,
+    );
+  }
+
+  Future<void> _copySelection() async {
+    final selection = _session.terminalController.selection;
+    if (selection == null) return;
+    final text = _session.terminal.buffer.getText(selection);
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    _session.terminalController.clearSelection();
+    if (mounted) {
+      showToast(
+        context,
+        'Copied ${text.length} characters',
+        icon: Icons.copy_rounded,
+      );
+    }
+  }
+
   /// App-level ⌘ shortcuts, matching a Mac terminal: ⌘C copy, ⌘V paste,
   /// ⌘A select all, ⌘K clear, ⌘W close tab, ⌘T new tab.
   bool _handleMetaChord(String key) {
@@ -169,13 +318,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final controller = _session.terminalController;
     switch (key) {
       case 'c':
-        final selection = controller.selection;
-        if (selection == null) {
+        if (controller.selection == null) {
           if (mounted) showToast(context, 'Select some text first', icon: Icons.info_outline_rounded);
           return true;
         }
-        Clipboard.setData(ClipboardData(text: terminal.buffer.getText(selection)));
-        if (mounted) showToast(context, 'Selection copied', icon: Icons.copy_rounded);
+        _copySelection();
         return true;
       case 'v':
         Clipboard.getData(Clipboard.kTextPlain).then((data) {
@@ -186,11 +333,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         });
         return true;
       case 'a':
-        controller.setSelection(
-          terminal.buffer.createAnchor(0, terminal.buffer.height - terminal.viewHeight),
-          terminal.buffer.createAnchor(terminal.viewWidth, terminal.buffer.height - 1),
-          mode: SelectionMode.line,
-        );
+        _selectAllText();
         return true;
       case 'k':
         terminal.eraseScrollbackOnly();
@@ -649,6 +792,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 child: ColoredBox(
                   color: theme.background,
                   child: Stack(
+                    key: _terminalAreaKey,
                     children: [
                       Positioned.fill(
                         child: Listener(
@@ -661,6 +805,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           onPointerPanZoomUpdate: _onTuiPanZoomUpdate,
                           child: TerminalView(
                             session.terminal,
+                            key: _terminalViewKey,
                             controller: session.terminalController,
                             scrollController: _terminalScroll,
                             theme: theme,
@@ -699,10 +844,17 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           onEdit: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: session.host))),
                           onClose: () => _closeTab(session),
                         ),
+                      ..._selectionOverlay(theme),
                     ],
                   ),
                 ),
               ),
+              if (session.isConnected && settings.commandSuggestions)
+                TerminalSuggestionBar(
+                  session: session,
+                  theme: theme,
+                  onCompleted: () => _focusNode.requestFocus(),
+                ),
               if (session.isConnected && settings.showKeyBar && _keyBarVisible)
                 TerminalKeyBar(
                   theme: theme,
@@ -749,6 +901,42 @@ class _TerminalScreenState extends State<TerminalScreen> {
     if (bytes < 1024) return '${bytes}B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)}K';
     return '${(bytes / 1024 / 1024).toStringAsFixed(1)}M';
+  }
+}
+
+class _SelectionAction extends StatelessWidget {
+  const _SelectionAction({
+    required this.icon,
+    required this.label,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(9),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: foreground),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, fontWeight: FontWeight.w600, color: foreground),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

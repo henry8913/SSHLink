@@ -21,6 +21,21 @@ import 'terminal_settings_screen.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  /// Explains why SSHLink asks for notification access before the system
+  /// prompt appears, and returns false when the user declines.
+  Future<bool> _showPermissionRationale(BuildContext context) async {
+    final agreed = await showConfirmDialog(
+      context,
+      title: 'Allow session notifications?',
+      message: 'SSHLink shows a local reminder when an SSH session stays open in the background, '
+          'so you do not forget it. Notifications are created on this device and nothing is sent to SSHLink.',
+      confirmLabel: 'Continue',
+      icon: Icons.notifications_active_outlined,
+    );
+    if (!agreed) return false;
+    return NotificationService.requestPermissions();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -133,10 +148,18 @@ class SettingsScreen extends StatelessWidget {
                         value: settings.sessionNotifications,
                         onChanged: (value) async {
                           if (value) {
-                            final granted = await NotificationService.requestPermissions();
+                            var granted = await NotificationService.notificationsEnabled();
+                            if (!granted && context.mounted) {
+                              granted = await _showPermissionRationale(context);
+                            }
                             if (!granted) {
                               if (context.mounted) {
-                                showToast(context, 'Notifications are disabled in system settings', icon: Icons.notifications_off_outlined, error: true);
+                                showToast(
+                                  context,
+                                  'Notifications are off for SSHLink. Enable them in system settings.',
+                                  icon: Icons.notifications_off_outlined,
+                                  error: true,
+                                );
                               }
                               return;
                             }

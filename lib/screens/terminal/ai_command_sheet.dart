@@ -49,6 +49,19 @@ class _AiCommandSheetState extends State<_AiCommandSheet> {
 
   Future<void> _generate() async {
     final app = context.read<AppState>();
+    if (!app.settings.aiConsentAccepted) {
+      final provider = AiProvider.parse(app.settings.aiProvider).label;
+      final agreed = await showConfirmDialog(
+        context,
+        title: 'Send this request to $provider?',
+        message: 'SSHLink sends only the prompt you wrote, the selected operating system and the model name. '
+            'Terminal output, files, hosts and credentials never leave this device.',
+        confirmLabel: 'Continue',
+        icon: Icons.privacy_tip_outlined,
+      );
+      if (!agreed || !mounted) return;
+      await app.updateSettings(app.settings.copyWith(aiConsentAccepted: true));
+    }
     setState(() {
       _busy = true;
       _error = null;

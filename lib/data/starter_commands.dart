@@ -74,7 +74,7 @@ const starterCommands = <StarterCommand>[
   ),
   StarterCommand(
     name: 'DNS lookup',
-    command: 'dig +short example.com',
+    command: 'dig +short github.com',
     description: 'Resolve a hostname to its addresses.',
     tags: ['linux', 'macos', 'network'],
   ),
@@ -194,13 +194,13 @@ const starterCommands = <StarterCommand>[
   ),
   StarterCommand(
     name: 'HTTP headers',
-    command: 'curl -I https://example.com',
+    command: 'curl -I https://github.com',
     description: 'Fetch response headers for a URL.',
     tags: ['linux', 'macos', 'web'],
   ),
   StarterCommand(
     name: 'HTTP status code',
-    command: r'curl -o /dev/null -s -w "%{http_code}\n" https://example.com',
+    command: r'curl -o /dev/null -s -w "%{http_code}\n" https://github.com',
     description: 'Print only the HTTP status code.',
     tags: ['linux', 'macos', 'web'],
   ),
@@ -380,7 +380,7 @@ const starterCommands = <StarterCommand>[
   ),
   StarterCommand(
     name: 'DNS lookup (Windows)',
-    command: 'Resolve-DnsName example.com',
+    command: 'Resolve-DnsName github.com',
     description: 'Resolve a hostname with PowerShell.',
     tags: ['windows', 'network'],
   ),

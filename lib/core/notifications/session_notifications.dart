@@ -20,6 +20,7 @@ class SessionNotifications extends StatefulWidget {
 class _SessionNotificationsState extends State<SessionNotifications> with WidgetsBindingObserver {
   bool _notifiedForBackground = false;
   DateTime? _backgroundedAt;
+  Timer? _backgroundTimer;
 
   @override
   void initState() {
@@ -29,6 +30,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
 
   @override
   void dispose() {
+    _backgroundTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -39,10 +41,9 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
         _backgroundedAt ??= DateTime.now();
-        if (_notifiedForBackground) return;
-        _notifiedForBackground = true;
-        _show();
+        _notifyOnce();
       case AppLifecycleState.resumed:
+        _backgroundTimer?.cancel();
         _notifiedForBackground = false;
         final since = _backgroundedAt;
         _backgroundedAt = null;
@@ -51,11 +52,23 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
           _reconnect();
         }
       case AppLifecycleState.detached:
+        _backgroundTimer?.cancel();
         _notifiedForBackground = false;
         NotificationService.clearSession();
       case AppLifecycleState.inactive:
-        break;
+        // iOS can suspend the process right after `paused`, so post while the
+        // app is still running. A short delay ignores quick Control Center or
+        // notification-shade visits that never actually leave the app.
+        _backgroundedAt ??= DateTime.now();
+        _backgroundTimer?.cancel();
+        _backgroundTimer = Timer(const Duration(milliseconds: 700), _notifyOnce);
     }
+  }
+
+  void _notifyOnce() {
+    if (!mounted || _notifiedForBackground) return;
+    _notifiedForBackground = true;
+    _show();
   }
 
   void _reconnect() {

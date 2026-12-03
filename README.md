@@ -40,6 +40,8 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 - **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
+- **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
+- **Selezione nativa** — tieni premuto sul terminale per selezionare, trascina le maniglie e copia dalla barra contestuale
 
 ## Su desktop
 
@@ -73,6 +75,12 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - API key cifrata nel vault e nessun server SSHLink
 - rischio evidenziato, comando da copiare, inserire o salvare come snippet
 - nessuna esecuzione automatica e nessun output del terminale inviato al provider
+
+**Selezione e suggerimenti**
+- pressione prolungata su una parola per selezionarla, con maniglie trascinabili per estendere la selezione
+- barra contestuale con Copia, Seleziona tutto e chiusura, con vibrazione leggera
+- suggerimenti di completamento da cronologia, snippet e libreria dei comandi, attivabili in Impostazioni → Terminale → Assistenza
+- il completamento aggiunge solo i caratteri mancanti e non esegue mai il comando
 
 **Sessioni persistenti**
 - al rientro l'app riconnette tutte le tab aperte e rientra nella stessa shell remota
@@ -232,6 +240,14 @@ flutter build linux --release
 `libsecret-1-dev` è richiesto da `flutter_secure_storage`; senza un secret service
 attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 
+## Privacy e conformità store
+
+- `ios/Runner/PrivacyInfo.xcprivacy` dichiara le required-reason API usate (UserDefaults, timestamp e spazio su disco) e nessun tracciamento.
+- `ITSAppUsesNonExemptEncryption` è impostato in `Info.plist`: SSHLink usa solo crittografia standard per l'autenticazione SSH e i tunnel.
+- L'AI richiede un consenso esplicito la prima volta e indica provider e dati inviati; il prompt non contiene output del terminale, host o credenziali.
+- La privacy policy completa è raggiungibile da Impostazioni → About → Privacy.
+- La build Android release usa R8 con regole ProGuard per le notifiche locali.
+
 ## Modello di sicurezza
 
 - Host, metadati delle chiavi, snippet e impostazioni vivono in un file JSON versionato
@@ -255,7 +271,7 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 36 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 41 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

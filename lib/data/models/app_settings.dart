@@ -82,11 +82,13 @@ class AppSettings {
     this.aiProvider = 'openai',
     this.aiBaseUrl = 'https://api.openai.com/v1',
     this.aiModel = 'gpt-4o-mini',
+    this.aiConsentAccepted = false,
     this.appLockEnabled = false,
     this.appLockTimeoutSeconds = 0,
     this.sessionNotifications = false,
     this.persistWithTmux = true,
     this.resumeSessions = true,
+    this.commandSuggestions = true,
     this.sessionPersistenceVersion = 0,
   });
 
@@ -115,11 +117,13 @@ class AppSettings {
   final String aiProvider;
   final String aiBaseUrl;
   final String aiModel;
+  final bool aiConsentAccepted;
   final bool appLockEnabled;
   final int appLockTimeoutSeconds;
   final bool sessionNotifications;
   final bool persistWithTmux;
   final bool resumeSessions;
+  final bool commandSuggestions;
   final int sessionPersistenceVersion;
 
   AppSettings copyWith({
@@ -148,11 +152,13 @@ class AppSettings {
     String? aiProvider,
     String? aiBaseUrl,
     String? aiModel,
+    bool? aiConsentAccepted,
     bool? appLockEnabled,
     int? appLockTimeoutSeconds,
     bool? sessionNotifications,
     bool? persistWithTmux,
     bool? resumeSessions,
+    bool? commandSuggestions,
     int? sessionPersistenceVersion,
   }) {
     return AppSettings(
@@ -181,11 +187,13 @@ class AppSettings {
       aiProvider: aiProvider ?? this.aiProvider,
       aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
       aiModel: aiModel ?? this.aiModel,
+      aiConsentAccepted: aiConsentAccepted ?? this.aiConsentAccepted,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
       appLockTimeoutSeconds: appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
       sessionNotifications: sessionNotifications ?? this.sessionNotifications,
       persistWithTmux: persistWithTmux ?? this.persistWithTmux,
       resumeSessions: resumeSessions ?? this.resumeSessions,
+      commandSuggestions: commandSuggestions ?? this.commandSuggestions,
       sessionPersistenceVersion: sessionPersistenceVersion ?? this.sessionPersistenceVersion,
     );
   }
@@ -216,11 +224,13 @@ class AppSettings {
         'aiProvider': aiProvider,
         'aiBaseUrl': aiBaseUrl,
         'aiModel': aiModel,
+        'aiConsentAccepted': aiConsentAccepted,
         'appLockEnabled': appLockEnabled,
         'appLockTimeoutSeconds': appLockTimeoutSeconds,
         'sessionNotifications': sessionNotifications,
         'persistWithTmux': persistWithTmux,
         'resumeSessions': resumeSessions,
+        'commandSuggestions': commandSuggestions,
         'sessionPersistenceVersion': sessionPersistenceVersion,
       };
 
@@ -272,11 +282,13 @@ class AppSettings {
       aiProvider: asString(json['aiProvider'], 'openai'),
       aiBaseUrl: asString(json['aiBaseUrl'], 'https://api.openai.com/v1'),
       aiModel: asString(json['aiModel'], 'gpt-4o-mini'),
+      aiConsentAccepted: asBool(json['aiConsentAccepted']),
       appLockEnabled: asBool(json['appLockEnabled']),
       appLockTimeoutSeconds: asInt(json['appLockTimeoutSeconds']),
       sessionNotifications: asBool(json['sessionNotifications']),
       persistWithTmux: asBool(json['persistWithTmux'], true),
       resumeSessions: asBool(json['resumeSessions'], true),
+      commandSuggestions: asBool(json['commandSuggestions'], true),
       sessionPersistenceVersion: asInt(json['sessionPersistenceVersion']),
     );
   }

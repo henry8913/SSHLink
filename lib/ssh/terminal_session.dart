@@ -88,6 +88,7 @@ class TerminalSession extends ChangeNotifier {
   final StringBuffer _inputTracker = StringBuffer();
   String _recentOutput = '';
   bool _sensitiveInput = false;
+  bool _escaping = false;
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -100,6 +101,11 @@ class TerminalSession extends ChangeNotifier {
 
   bool get isDemoSession => isDemo;
   bool get isConnected => status == SessionStatus.connected;
+
+  /// The line the user is typing in the current prompt. Empty while a hidden
+  /// input (password, passphrase) is being entered.
+  String get typedLine => _sensitiveInput ? '' : _inputTracker.toString();
+  bool get isSensitiveInput => _sensitiveInput;
   bool get isBusy => status == SessionStatus.connecting || status == SessionStatus.authenticating || status == SessionStatus.verifyingHost;
   bool get canReconnect => !isDemo && (status == SessionStatus.disconnected || status == SessionStatus.failed);
   SSHClient? get client => _client;
@@ -482,6 +488,7 @@ class TerminalSession extends ChangeNotifier {
     }
     if (isDemo) {
       _demoInput(payload);
+      _trackInput(payload);
       return;
     }
     _writeRaw(payload);
@@ -495,38 +502,66 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void _trackInput(String data) {
-    if (!settings.historyEnabled) return;
     if (_sensitiveInput) {
       for (final rune in data.runes) {
         if (rune == 13 || rune == 10 || rune == 3) {
           _sensitiveInput = false;
           _inputTracker.clear();
+          _notify();
         }
       }
       return;
     }
+    var changed = false;
     for (final rune in data.runes) {
+      if (_escaping) {
+        if (rune >= 0x40 && rune <= 0x7e) _escaping = false;
+        continue;
+      }
+      if (rune == 27) {
+        _escaping = true;
+        continue;
+      }
       if (rune == 13) {
         final command = _inputTracker.toString().trim();
-        if (command.isNotEmpty && command.length < 400) {
+        if (settings.historyEnabled && !isDemo && command.isNotEmpty && command.length < 400) {
           unawaited(state.addHistory(command, hostId: host.id, hostLabel: host.displayName, source: 'terminal'));
         }
         _inputTracker.clear();
+        changed = true;
       } else if (rune == 127 || rune == 8) {
         if (_inputTracker.isNotEmpty) {
           final text = _inputTracker.toString();
           _inputTracker.clear();
           _inputTracker.write(text.substring(0, text.length - 1));
+          changed = true;
         }
       } else if (rune == 3) {
         _inputTracker.clear();
+        changed = true;
       } else if (rune == 27) {
         // Ignore escape sequences (arrows, function keys).
         _inputTracker.clear();
+        changed = true;
       } else if (rune >= 32 && rune != 127) {
         if (_inputTracker.length < 500) _inputTracker.writeCharCode(rune);
+        changed = true;
       }
     }
+    if (changed) _notify();
+  }
+
+  /// Appends the rest of [command] to the current prompt without running it,
+  /// so suggestions behave like editor autocomplete.
+  void completeTypedLine(String command) {
+    final typed = typedLine;
+    if (!command.toLowerCase().startsWith(typed.toLowerCase()) || command.length <= typed.length) {
+      return;
+    }
+    final suffix = command.substring(typed.length);
+    sendText(suffix);
+    _inputTracker.write(suffix);
+    _notify();
   }
 
   void sendCommand(String command, {bool recordHistory = true, bool execute = true}) {
@@ -611,6 +646,11 @@ class TerminalSession extends ChangeNotifier {
     } else {
       _shell?.write(Uint8List.fromList(utf8.encode(seq)));
       bytesOut += seq.length;
+    }
+    if (key == 'ctrl-c') {
+      _trackInput('\x03');
+    } else if (seq == '\r' || RegExp(r'^[\x20-\x7e]+$').hasMatch(seq)) {
+      _trackInput(seq);
     }
     if (usedModifiers) _notify();
   }

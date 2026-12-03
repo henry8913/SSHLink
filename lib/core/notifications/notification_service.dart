@@ -7,7 +7,7 @@ class NotificationService {
 
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
-  static const int _sessionId = 1201;
+  static int _sessionId = 1201;
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -29,6 +29,29 @@ class NotificationService {
       _initialized = true;
     } catch (_) {
       _initialized = false;
+    }
+  }
+
+  /// Whether the system currently allows SSHLink to post notifications.
+  static Future<bool> notificationsEnabled() async {
+    await init();
+    if (!_initialized) return false;
+    try {
+      if (Platform.isAndroid) {
+        final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        return await android?.areNotificationsEnabled() ?? false;
+      }
+      if (Platform.isIOS) {
+        final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+        return (await ios?.checkPermissions())?.isEnabled ?? false;
+      }
+      if (Platform.isMacOS) {
+        final macos = _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>();
+        return (await macos?.checkPermissions())?.isEnabled ?? false;
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -98,7 +121,7 @@ class NotificationService {
       ),
     );
     await _plugin.show(
-      id: _sessionId,
+      id: ++_sessionId,
       title: 'SSHLink session open',
       body: label,
       notificationDetails: details,
@@ -134,6 +157,8 @@ class NotificationService {
   static Future<void> clearSession() async {
     await init();
     if (!_initialized) return;
-    await _plugin.cancel(id: _sessionId);
+    // A fresh id is used for every background event so iOS alerts again
+    // instead of silently replacing an old notification.
+    await _plugin.cancelAll();
   }
 }

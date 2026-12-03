@@ -15,10 +15,14 @@ All notable changes to SSHLink are documented here. The format follows
 - Import degli host da un file `~/.ssh/config`
 - Blocco app con Face ID, Touch ID o PIN e auto-lock configurabile
 - Le password e gli input nascosti non vengono salvati nella cronologia; le voci si possono eliminare singolarmente
-- Notifica locale quando una sessione SSH resta aperta in background
+- Notifica locale quando una sessione SSH resta aperta in background, inviata prima della sospensione e con un identificativo nuovo a ogni passaggio
 - Le tab SSH aperte vengono salvate e ripristinate al riavvio, con riconnessione automatica al rientro
 - tmux viene preparato automaticamente su Linux e macOS (build statica in `~/.sshlink/bin`), così al rientro si ritrova la stessa shell con i processi ancora attivi, senza installare nulla sul server
 - Decodifica UTF-8 in streaming per output remoto con caratteri multibyte
+- Pressione prolungata per selezionare il testo del terminale, maniglie trascinabili e barra Copia/Seleziona tutto
+- Suggerimenti di comandi mentre si scrive, presi da cronologia, snippet e libreria, attivabili nelle impostazioni
+- Privacy manifest iOS, dichiarazione di export compliance, consenso AI esplicito e link alla privacy policy
+- Build Android release con R8 e regole ProGuard per le notifiche locali
 
 ### Changed
 

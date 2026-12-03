@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_links.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/logo.dart';
@@ -101,6 +103,20 @@ class AboutScreen extends StatelessWidget {
                                       child: Text(
                                         'SSHLink has no account system and makes no analytics or advertising requests. Hosts, snippets, keys and passwords are stored on this device. Credentials are encrypted with AES-256-GCM; the vault key lives in the platform keychain where available.\n\nNetwork requests are made only to the SSH servers you configure. Backups are created only when you request them.',
                                         style: TextStyle(fontFamily: 'Manrope', fontSize: 13, height: 1.55, color: sc.secondaryText),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: OutlinedButton.icon(
+                                          onPressed: () => launchUrl(
+                                            Uri.parse(AppLinks.privacyPolicy),
+                                            mode: LaunchMode.externalApplication,
+                                          ),
+                                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                          label: const Text('Open the full privacy policy'),
+                                        ),
                                       ),
                                     ),
                                   ],

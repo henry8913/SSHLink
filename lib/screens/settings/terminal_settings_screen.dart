@@ -262,6 +262,23 @@ class TerminalSettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    const SectionLabel('Assistance'),
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          AppSwitchRow(
+                            title: 'Command suggestions',
+                            subtitle: 'Suggest commands from your history, snippets and library while you type',
+                            value: settings.commandSuggestions,
+                            onChanged: (value) => app.updateSettings(settings.copyWith(commandSuggestions: value)),
+                            icon: Icons.auto_awesome_outlined,
+                            divider: false,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     const SectionLabel('History'),
                     AppCard(
                       padding: const EdgeInsets.all(16),
