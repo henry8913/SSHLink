@@ -13,6 +13,7 @@ import 'models/snippet.dart';
 import 'models/ssh_key.dart';
 import 'starter_commands.dart';
 import '../core/fonts/font_catalog.dart';
+import '../core/pro/pro_config.dart';
 import '../core/theme/terminal_themes.dart';
 import 'store.dart';
 import 'vault.dart';
@@ -447,6 +448,10 @@ class AppState extends ChangeNotifier {
         resumeSessions: true,
         sessionPersistenceVersion: 1,
       );
+      changed = true;
+    }
+    if (proPreview && !_data.settings.proActive) {
+      _data.settings = _data.settings.copyWith(proActive: true, proPlan: 'preview');
       changed = true;
     }
     if (_data.settings.notificationsDefaultVersion < 1) {

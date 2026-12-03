@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/app_state.dart';
 import '../app_links.dart';
+import 'pro_config.dart';
 
 /// StoreKit / Play Billing bridge for the monthly Pro subscription.
 ///
@@ -18,8 +19,8 @@ class ProService extends ChangeNotifier {
 
   static const monthlyId = 'sshlink_pro_monthly';
   static const yearlyId = 'sshlink_pro_yearly';
-  static const monthlyFallback = '2,99 €';
-  static const yearlyFallback = '24,99 €';
+  static const monthlyFallback = proMonthlyFallback;
+  static const yearlyFallback = proYearlyFallback;
 
   final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _subscription;

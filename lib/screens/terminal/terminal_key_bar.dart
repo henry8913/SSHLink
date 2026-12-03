@@ -98,50 +98,34 @@ class TerminalKeyBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Stack(
-              children: [
-                ListView.separated(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final row = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var index = 0; index < keys.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 5),
+                      _Key(
+                        label: _labels[keys[index]] ?? keys[index],
+                        active: (keys[index] == 'ctrl' && ctrlActive) ||
+                            (keys[index] == 'alt' && altActive) ||
+                            (keys[index] == 'shift' && shiftActive) ||
+                            (keys[index] == 'meta' && metaActive),
+                        theme: theme,
+                        onTap: () => onKey(keys[index]),
+                      ),
+                    ],
+                  ],
+                );
+                return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  itemCount: keys.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 5),
-                  itemBuilder: (context, index) {
-                    final key = keys[index];
-                    final active = (key == 'ctrl' && ctrlActive) ||
-                        (key == 'alt' && altActive) ||
-                        (key == 'shift' && shiftActive) ||
-                        (key == 'meta' && metaActive);
-                    return Center(
-                      child: _Key(
-                        label: _labels[key] ?? key,
-                        active: active,
-                        theme: theme,
-                        onTap: () => onKey(key),
-                      ),
-                    );
-                  },
-                ),
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: 12,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            theme.background.withValues(alpha: 0),
-                            theme.background.withValues(alpha: 0),
-                            theme.background,
-                          ],
-                          stops: const [0, 0.45, 1],
-                        ),
-                      ),
-                    ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: constraints.maxWidth - 6),
+                    child: Center(child: row),
                   ),
-                ),
-              ],
+                );
+              },
             ),
           ),
           const SizedBox(width: 6),

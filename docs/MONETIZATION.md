@@ -3,7 +3,7 @@
 ## Modello
 
 - **Free**: host illimitati, SSH, SFTP, tunnel, tmux, temi, font, snippet, cronologia, app lock, notifiche, AI con chiave dell'utente.
-- **Pro**: jump host, dashboard server, multi-exec, registrazione sessioni, tmux session manager, widget/Live Activity/Shortcuts, sync via file, supporto prioritario.
+- **Pro**: tmux session manager (disponibile ora); jump host, dashboard server, multi-exec, registrazione sessioni, widget/Live Activity/Shortcuts e sync sono in roadmap.
 - Abbonamento **mensile** con rinnovo automatico, annullabile in qualsiasi momento.
 - Nessun account: l'abilitazione è locale e viene ripristinata dagli store.
 
@@ -11,8 +11,8 @@
 
 | Piano | Prezzo | Note |
 |---|---|---|
-| Mensile | 2,99 € | prezzo di lancio 1,99 € per i primi mesi |
-| Annuale | 24,99 € | circa due mesi gratis |
+| Mensile | 4,99 € | prezzo pieno |
+| Annuale | 44,99 € | circa tre mesi gratis |
 | Prova | 7 giorni | configurata in App Store Connect / Play Console |
 
 Se in futuro il Pro includerà un servizio cloud (relay, VPS, sync gestito), va separato in **Pro Cloud** a 9,99–14,99 €/mese per coprire i costi reali.

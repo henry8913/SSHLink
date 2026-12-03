@@ -8,6 +8,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../platform/system_settings.dart';
+import '../../core/pro/pro_config.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
@@ -79,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
                   child: AppSelectRow<String>(
                     title: 'SSHLink Pro',
                     subtitle: app.settings.proActive
-                        ? 'Active · all Pro features unlocked'
+                        ? (proPreview ? 'Active · preview build with every Pro feature unlocked' : 'Active · all Pro features unlocked')
                         : 'Jump hosts, dashboard, multi-exec and more',
                     valueLabel: app.settings.proActive ? 'Active' : 'Upgrade',
                     icon: Icons.workspace_premium_outlined,

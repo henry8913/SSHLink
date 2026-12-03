@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_links.dart';
+import '../../core/pro/pro_config.dart';
 import '../../core/pro/pro_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
@@ -21,7 +22,7 @@ class ProPaywallScreen extends StatefulWidget {
 }
 
 class _ProPaywallScreenState extends State<ProPaywallScreen> {
-  static const _preview = bool.fromEnvironment('PRO_PREVIEW');
+  static const _preview = proPreview;
   bool _yearly = false;
 
   @override
@@ -96,12 +97,12 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                         padding: const EdgeInsets.all(14),
                         child: Column(
                           children: const [
-                            _Benefit(icon: Icons.alt_route_rounded, text: 'Jump host e catene ProxyJump'),
-                            _Benefit(icon: Icons.monitor_heart_outlined, text: 'Dashboard server: CPU, RAM, dischi, systemd, Docker'),
-                            _Benefit(icon: Icons.dynamic_feed_outlined, text: 'Multi-exec su più host'),
-                            _Benefit(icon: Icons.fiber_manual_record_outlined, text: 'Registrazione e export delle sessioni'),
                             _Benefit(icon: Icons.layers_outlined, text: 'tmux session manager'),
-                            _Benefit(icon: Icons.widgets_outlined, text: 'Widget, Live Activity e Shortcuts'),
+                            _Benefit(icon: Icons.alt_route_rounded, text: 'Jump host e catene ProxyJump', soon: true),
+                            _Benefit(icon: Icons.monitor_heart_outlined, text: 'Dashboard server: CPU, RAM, dischi, systemd, Docker', soon: true),
+                            _Benefit(icon: Icons.dynamic_feed_outlined, text: 'Multi-exec su più host', soon: true),
+                            _Benefit(icon: Icons.fiber_manual_record_outlined, text: 'Registrazione e export delle sessioni', soon: true),
+                            _Benefit(icon: Icons.widgets_outlined, text: 'Widget, Live Activity e Shortcuts', soon: true),
                           ],
                         ),
                       ),
@@ -214,10 +215,11 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
 }
 
 class _Benefit extends StatelessWidget {
-  const _Benefit({required this.icon, required this.text});
+  const _Benefit({required this.icon, required this.text, this.soon = false});
 
   final IconData icon;
   final String text;
+  final bool soon;
 
   @override
   Widget build(BuildContext context) {
@@ -236,6 +238,18 @@ class _Benefit extends StatelessWidget {
           Expanded(
             child: Text(text, style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, color: c.primaryText)),
           ),
+          if (soon)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.warning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                'SOON',
+                style: TextStyle(fontFamily: 'Manrope', fontSize: 8.5, fontWeight: FontWeight.w800, color: c.warning),
+              ),
+            ),
         ],
       ),
     );
