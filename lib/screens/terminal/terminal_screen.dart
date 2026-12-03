@@ -713,13 +713,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.auto_awesome_rounded,
           onTap: () => showAiCommandSheet(context, session),
         ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: 'Enable persistent sessions',
-            subtitle: 'Manual fallback if automatic setup is unavailable on this host',
-            icon: Icons.layers_outlined,
-            onTap: () => _setupPersistentSession(session),
-          ),
+        ActionSheetItem(
+          label: session.isDemoSession ? 'Persistent session (simulated)' : 'Enable persistent sessions',
+          subtitle: session.isDemoSession
+              ? 'Simulated tmux · the demo tab is restored when you reopen the app'
+              : 'Manual fallback if automatic setup is unavailable on this host',
+          icon: Icons.layers_outlined,
+          onTap: () => _setupPersistentSession(session),
+        ),
         ActionSheetItem(
           label: 'tmux sessions',
             subtitle: 'Pro · switch, attach or kill remote sessions',
@@ -846,6 +847,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   Future<void> _setupPersistentSession(TerminalSession session) async {
+    if (session.isDemoSession) {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: 'Enable persistent sessions?',
+        message: 'The demo simulates tmux. This tab is already restored when you reopen the app; enabling persistent sessions marks the simulated tmux session as active and keeps the demo where it is.',
+        confirmLabel: 'Enable',
+      );
+      if (!confirmed || !mounted) return;
+      session.enableDemoPersistence();
+      showToast(context, 'Persistent session enabled (simulated tmux)', icon: Icons.layers_outlined);
+      return;
+    }
     final confirmed = await showConfirmDialog(
       context,
       title: 'Enable persistent sessions?',

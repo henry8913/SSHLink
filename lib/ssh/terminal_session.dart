@@ -110,6 +110,8 @@ class TerminalSession extends ChangeNotifier {
   bool _disposed = false;
   final List<String> remoteCommands = [];
   String? _tmuxCommand;
+  bool _demoPersistenceEnabled = false;
+  bool get demoPersistenceEnabled => _demoPersistenceEnabled;
   final List<TmuxSessionInfo> _demoTmuxSessions = [
     TmuxSessionInfo(name: 'sshlink', windows: 2, attached: true, created: 1764700000),
     TmuxSessionInfo(name: 'deploy', windows: 1, attached: false, created: 1764703600),
@@ -303,6 +305,16 @@ class TerminalSession extends ChangeNotifier {
       ));
     }
     return sessions;
+  }
+
+  void enableDemoPersistence() {
+    _demoPersistenceEnabled = true;
+    if (!_demoTmuxSessions.any((session) => session.name == 'sshlink')) {
+      _demoTmuxSessions.add(TmuxSessionInfo(name: 'sshlink', windows: 2, attached: true, created: 1764700000));
+    }
+    _demoPrint('\x1b[38;5;113m[SSHLink] Persistent sessions enabled (simulated tmux).\x1b[0m');
+    _demoPrint('\x1b[38;5;245mReopen the app and this demo tab will be restored.\x1b[0m');
+    _notify();
   }
 
   Future<List<TmuxSessionInfo>> tmuxSessions() async {
