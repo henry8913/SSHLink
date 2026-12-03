@@ -48,11 +48,13 @@ final class NativeEditMenuPlugin: NSObject, FlutterPlugin {
     let x = (args["x"] as? NSNumber)?.doubleValue ?? 0
     let y = (args["y"] as? NSNumber)?.doubleValue ?? 0
     let hasSelection = (args["hasSelection"] as? Bool) ?? false
+    let selectionText = (args["selectionText"] as? String) ?? ""
 
     if #available(iOS 16.0, *) {
       NativeEditMenuPresenter.shared.present(
         at: CGPoint(x: x, y: y),
-        hasSelection: hasSelection
+        hasSelection: hasSelection,
+        selectionText: selectionText
       ) { [weak self] action, text in
         self?.channel.invokeMethod("action", arguments: ["action": action, "text": text ?? ""])
       }
@@ -70,12 +72,19 @@ final class NativeEditMenuPresenter: NSObject, UIEditMenuInteractionDelegate {
   private var interaction: UIEditMenuInteraction?
   private var overlay: UIView?
   private var hasSelection = false
+  private var selectionText = ""
   private var onAction: ((String, String?) -> Void)?
 
-  func present(at point: CGPoint, hasSelection: Bool, onAction: @escaping (String, String?) -> Void) {
+  func present(
+    at point: CGPoint,
+    hasSelection: Bool,
+    selectionText: String,
+    onAction: @escaping (String, String?) -> Void
+  ) {
     dismiss()
     guard let window = Self.keyWindow() else { return }
     self.hasSelection = hasSelection
+    self.selectionText = selectionText
     self.onAction = onAction
 
     let overlay = UIView(frame: window.bounds)
@@ -117,6 +126,11 @@ final class NativeEditMenuPresenter: NSObject, UIEditMenuInteractionDelegate {
       actions.append(UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
         self?.fire("copy", nil)
       })
+      if !selectionText.isEmpty {
+        actions.append(UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+          self?.share()
+        })
+      }
     }
     actions.append(UIAction(title: "Paste", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
       self?.fire("paste", UIPasteboard.general.string)
@@ -140,6 +154,48 @@ final class NativeEditMenuPresenter: NSObject, UIEditMenuInteractionDelegate {
     }
   }
 
+  private func share() {
+    guard !selectionText.isEmpty, let root = Self.topViewController() else {
+      cleanup()
+      return
+    }
+    let controller = UIActivityViewController(activityItems: [selectionText], applicationActivities: nil)
+    if let popover = controller.popoverPresentationController, let overlay = overlay {
+      popover.sourceView = overlay
+      popover.sourceRect = CGRect(x: overlay.bounds.midX, y: overlay.bounds.midY, width: 1, height: 1)
+    }
+    interaction?.dismissMenu()
+    let callback = onAction
+    onAction = nil
+    root.present(controller, animated: true) {
+      callback?("dismiss", nil)
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+      self?.cleanup()
+    }
+  }
+
+  private static func topViewController(_ base: UIViewController? = nil) -> UIViewController? {
+    var root = base
+    if root == nil {
+      for scene in UIApplication.shared.connectedScenes {
+        guard let windowScene = scene as? UIWindowScene else { continue }
+        root = windowScene.keyWindow?.rootViewController
+        if root != nil { break }
+      }
+    }
+    if let navigation = root as? UINavigationController {
+      return topViewController(navigation.visibleViewController)
+    }
+    if let tab = root as? UITabBarController {
+      return topViewController(tab.selectedViewController)
+    }
+    if let presented = root?.presentedViewController {
+      return topViewController(presented)
+    }
+    return root
+  }
+
   private func fire(_ action: String, _ text: String?) {
     let callback = onAction
     onAction = nil
@@ -155,6 +211,7 @@ final class NativeEditMenuPresenter: NSObject, UIEditMenuInteractionDelegate {
     overlay = nil
     interaction = nil
     onAction = nil
+    selectionText = ""
   }
 
   private func dismiss() {

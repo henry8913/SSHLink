@@ -19,8 +19,9 @@ class SessionNotifications extends StatefulWidget {
 
 class _SessionNotificationsState extends State<SessionNotifications> with WidgetsBindingObserver {
   bool _notifiedForBackground = false;
+  bool _notifying = false;
+  int? _postedId;
   DateTime? _backgroundedAt;
-  Timer? _backgroundTimer;
 
   @override
   void initState() {
@@ -30,7 +31,6 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
 
   @override
   void dispose() {
-    _backgroundTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -43,32 +43,38 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
         _backgroundedAt ??= DateTime.now();
         _notifyOnce();
       case AppLifecycleState.resumed:
-        _backgroundTimer?.cancel();
         _notifiedForBackground = false;
         final since = _backgroundedAt;
         _backgroundedAt = null;
-        NotificationService.clearSession();
+        final id = _postedId;
+        _postedId = null;
+        if (id != null) {
+          unawaited(NotificationService.cancelSession(id));
+        }
         if (since != null && DateTime.now().difference(since).inSeconds >= 2) {
           _reconnect();
         }
       case AppLifecycleState.detached:
-        _backgroundTimer?.cancel();
         _notifiedForBackground = false;
-        NotificationService.clearSession();
+        final id = _postedId;
+        _postedId = null;
+        if (id != null) {
+          unawaited(NotificationService.cancelSession(id));
+        }
       case AppLifecycleState.inactive:
-        // iOS can suspend the process right after `paused`, so post while the
-        // app is still running. A short delay ignores quick Control Center or
-        // notification-shade visits that never actually leave the app.
-        _backgroundedAt ??= DateTime.now();
-        _backgroundTimer?.cancel();
-        _backgroundTimer = Timer(const Duration(milliseconds: 700), _notifyOnce);
+        break;
     }
   }
 
-  void _notifyOnce() {
-    if (!mounted || _notifiedForBackground) return;
-    _notifiedForBackground = true;
-    _show();
+  Future<void> _notifyOnce() async {
+    if (!mounted || _notifiedForBackground || _notifying) return;
+    _notifying = true;
+    final id = await _show();
+    _notifying = false;
+    if (id != null) {
+      _notifiedForBackground = true;
+      _postedId = id;
+    }
   }
 
   void _reconnect() {
@@ -80,21 +86,18 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
     });
   }
 
-  Future<void> _show() async {
-    if (!mounted) return;
+  Future<int?> _show() async {
+    if (!mounted) return null;
     final settings = context.read<AppState>().settings;
-    if (!settings.sessionNotifications) return;
+    if (!settings.sessionNotifications) return null;
     final hosts = context
         .read<SessionManager>()
         .sessions
         .where((session) => !session.isDemoSession)
         .map((session) => session.host.displayName)
         .toList();
-    if (hosts.isEmpty) {
-      await NotificationService.clearSession();
-      return;
-    }
-    await NotificationService.showSessionActive(hosts);
+    if (hosts.isEmpty) return null;
+    return NotificationService.showSessionActive(hosts);
   }
 
   @override

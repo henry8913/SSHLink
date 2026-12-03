@@ -11,6 +11,8 @@ import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' hide CursorStyle;
 
 import '../../core/theme/app_colors.dart';
+import 'package:share_plus/share_plus.dart';
+
 import '../../platform/native_edit_menu.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/terminal_themes.dart';
@@ -332,9 +334,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   Future<void> _showNativeMenuAt(Offset anchor, {required bool hasSelection}) async {
+    final selection = _session.terminalController.selection;
+    final selectedText = selection == null ? null : _session.terminal.buffer.getText(selection);
     final result = await NativeEditMenu.show(
       position: anchor,
       hasSelection: hasSelection,
+      selectionText: selectedText,
     );
     if (!mounted) return;
     if (result == null) {
@@ -641,6 +646,25 @@ class _TerminalScreenState extends State<TerminalScreen> {
           subtitle: 'Long-press the terminal to select text',
           icon: Icons.copy_rounded,
           onTap: _copySelection,
+        ),
+        ActionSheetItem(
+          label: session.terminalController.selection == null ? 'Share transcript' : 'Share selection',
+          subtitle: 'Use the system share sheet',
+          icon: Icons.ios_share_rounded,
+          onTap: () async {
+            final selection = session.terminalController.selection;
+            final text = selection == null ? session.terminal.buffer.getText() : session.terminal.buffer.getText(selection);
+            if (text.isEmpty) {
+              if (mounted) showToast(context, 'Nothing to share', icon: Icons.info_outline_rounded);
+              return;
+            }
+            final box = context.findRenderObject() as RenderBox?;
+            await SharePlus.instance.share(ShareParams(
+              text: text,
+              subject: session.host.displayName,
+              sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+            ));
+          },
         ),
         ActionSheetItem(
           label: 'Copy transcript',

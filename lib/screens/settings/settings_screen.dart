@@ -461,12 +461,16 @@ class _NotificationPermissionRowState extends State<_NotificationPermissionRow> 
           ? 'Checking…'
           : enabled
               ? 'Allowed by the system'
-              : 'Off in system settings. Tap to enable.',
-      valueLabel: enabled == null ? '' : enabled ? 'On' : 'Open',
+              : 'Tap to allow, or open iOS Settings if it was already denied.',
+      valueLabel: enabled == null ? '' : enabled ? 'On' : 'Allow',
       icon: enabled == false ? Icons.notifications_off_outlined : Icons.verified_outlined,
       onTap: () async {
         if (enabled == false) {
-          await SystemSettings.openAppSettings();
+          final granted = await NotificationService.requestPermissions();
+          if (!granted) {
+            final opened = await NotificationService.openSettings();
+            if (!opened) await SystemSettings.openAppSettings();
+          }
           await Future<void>.delayed(const Duration(milliseconds: 600));
         }
         if (mounted) await _check();

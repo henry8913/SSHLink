@@ -23,6 +23,7 @@ class NativeEditMenu {
   static Future<NativeEditMenuResult?> show({
     required Offset position,
     required bool hasSelection,
+    String? selectionText,
     VoidCallback? onShown,
   }) async {
     final completer = Completer<NativeEditMenuResult?>();
@@ -40,6 +41,7 @@ class NativeEditMenu {
         'x': position.dx,
         'y': position.dy,
         'hasSelection': hasSelection,
+        'selectionText': selectionText ?? '',
       });
       if (shown != true) return null;
       onShown?.call();

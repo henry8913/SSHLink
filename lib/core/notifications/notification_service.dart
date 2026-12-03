@@ -7,7 +7,7 @@ class NotificationService {
 
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
-  static int _sessionId = 1201;
+  static int _sessionId = (DateTime.now().millisecondsSinceEpoch ~/ 1000) & 0x3FFFFFFF;
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -80,9 +80,10 @@ class NotificationService {
     }
   }
 
-  static Future<void> showSessionActive(List<String> hosts) async {
+  static Future<int?> showSessionActive(List<String> hosts) async {
     await init();
-    if (!_initialized) return;
+    if (!_initialized) return null;
+    if (!await notificationsEnabled()) return null;
     final label = hosts.isEmpty
         ? 'SSH session active'
         : hosts.length == 1
@@ -120,17 +121,45 @@ class NotificationService {
         threadIdentifier: 'ssh_sessions',
       ),
     );
+    final id = ++_sessionId;
     await _plugin.show(
-      id: ++_sessionId,
+      id: id,
       title: 'SSHLink session open',
       body: label,
       notificationDetails: details,
     );
+    return id;
+  }
+
+  static Future<void> cancelSession(int id) async {
+    await init();
+    if (!_initialized) return;
+    await _plugin.cancel(id: id);
+  }
+
+  /// Opens the system notification settings for SSHLink when possible.
+  static Future<bool> openSettings() async {
+    await init();
+    if (!_initialized) return false;
+    try {
+      if (Platform.isIOS) {
+        final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+        return await ios?.openAppNotificationSettings() ?? false;
+      }
+      if (Platform.isMacOS) {
+        final macos = _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>();
+        return await macos?.openAppNotificationSettings() ?? false;
+      }
+    } catch (_) {
+      // Fall through to the caller's fallback.
+    }
+    return false;
   }
 
   static Future<bool> showTest() async {
     await init();
     if (!_initialized) return false;
+    if (!await notificationsEnabled()) return false;
     try {
       await _plugin.show(
         id: 1299,
@@ -154,11 +183,5 @@ class NotificationService {
     }
   }
 
-  static Future<void> clearSession() async {
-    await init();
-    if (!_initialized) return;
-    // A fresh id is used for every background event so iOS alerts again
-    // instead of silently replacing an old notification.
-    await _plugin.cancelAll();
-  }
+
 }
