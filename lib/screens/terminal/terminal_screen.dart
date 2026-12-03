@@ -166,17 +166,32 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _tuiDrag += event.delta.dy;
     while (_tuiDrag.abs() >= step) {
       final scrollDown = _tuiDrag < 0;
-      _sendTuiStep(scrollDown);
+      _sendTuiScroll(scrollDown, event.localPosition);
       _tuiDrag += scrollDown ? step : -step;
     }
   }
 
+  /// Sends a wheel event first, so tmux (with mouse mode) and mouse-aware TUIs
+  /// scroll their own history. Less/htop without mouse support still get the
+  /// old PageUp/PageDown fallback.
+  void _sendTuiScroll(bool down, Offset position) {
+    final view = _terminalViewKey.currentState;
+    final render = view?.renderTerminal;
+    final handled = render?.mouseEvent(
+          down ? TerminalMouseButton.wheelDown : TerminalMouseButton.wheelUp,
+          TerminalMouseButtonState.down,
+          position,
+        ) ??
+        false;
+    if (!handled) _sendTuiStep(down);
+  }
+
   void _onTuiPointerSignal(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) _pageTui(event.scrollDelta.dy);
+    if (event is PointerScrollEvent) _pageTui(event.scrollDelta.dy, event.localPosition);
   }
 
   void _onTuiPanZoomUpdate(PointerPanZoomUpdateEvent event) {
-    _pageTui(event.panDelta.dy);
+    _pageTui(event.panDelta.dy, event.localPosition);
   }
 
   double _tuiStep({required bool touch}) {
@@ -192,13 +207,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
     }
   }
 
-  void _pageTui(double delta) {
+  void _pageTui(double delta, Offset position) {
     if (delta == 0 || !_shouldPageScroll(_session.terminal)) return;
     final step = _tuiStep(touch: false);
     _tuiWheel += delta;
     while (_tuiWheel.abs() >= step) {
       final scrollDown = _tuiWheel > 0;
-      _sendTuiStep(scrollDown);
+      _sendTuiScroll(scrollDown, position);
       _tuiWheel += scrollDown ? -step : step;
     }
   }

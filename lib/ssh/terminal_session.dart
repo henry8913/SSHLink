@@ -403,7 +403,9 @@ class TerminalSession extends ChangeNotifier {
       commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
     }
     if (settings.persistWithTmux && tmux.command != null) {
-      commands.add('exec ${tmux.command} new -A -s sshlink');
+      // Enable tmux mouse mode so touch scrolling can use wheel events instead
+      // of PgUp/PgDn, which on a shell recalls history instead of scrolling.
+      commands.add('${tmux.command} start-server 2>/dev/null; ${tmux.command} set -g mouse on 2>/dev/null; exec ${tmux.command} new -A -s sshlink');
     }
     if (commands.isEmpty) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
@@ -1040,7 +1042,7 @@ class TerminalSession extends ChangeNotifier {
     terminal.write('                 Locale: en_GB.UTF-8\r\n\r\n');
     terminal.write('\x1b[40m  \x1b[41m  \x1b[42m  \x1b[43m  \x1b[44m  \x1b[45m  \x1b[46m  \x1b[47m  \x1b[0m\r\n\r\n');
     terminal.write('\x1b[38;5;245mThis is a local sandbox. No server required.\x1b[0m\r\n');
-    terminal.write('\x1b[38;5;245mType \x1b[38;5;191mhelp\x1b[38;5;245m or try neofetch, ls -la, cd Documents, top.\x1b[0m\r\n\r\n');
+    terminal.write('\x1b[38;5;245mType \x1b[38;5;191mhelp\x1b[38;5;245m or try neofetch.\x1b[0m\r\n\r\n');
     _demoPrompt();
   }
 
@@ -1357,22 +1359,40 @@ All packages are up to date.''');
   }
 
   void _demoList(List<String> args) {
-    final entries = _demoTree[_demoCwd] ?? const <String>[];
+    final entries = [...?_demoTree[_demoCwd]]..sort();
     final detailed = args.any((arg) => arg.contains('l'));
     final all = args.any((arg) => arg.contains('a'));
     if (detailed) {
       _demoPrint('total ${entries.length * 4}');
+      if (all) {
+        _demoPrint('drwxr-xr-x 2 demo demo   4096 Dec  1 09:12 .');
+        _demoPrint('drwxr-xr-x 3 root root   4096 Dec  1 08:00 ..');
+      }
       for (final entry in entries) {
         final dir = _demoTree.containsKey(_demoAbs(entry));
         final size = dir ? 4096 : 128 + entry.length * 17;
-        final name = dir ? '\x1b[38;5;39m$entry\x1b[0m' : entry;
-        _demoPrint('${dir ? 'drwxr-xr-x' : '-rw-r--r--'} 2 demo demo ${size.toString().padLeft(6)} Dec  1 09:12 $name');
+        final isScript = entry.endsWith('.sh');
+        final perms = dir
+            ? 'drwxr-xr-x'
+            : isScript
+                ? '-rwxr-xr-x'
+                : '-rw-r--r--';
+        _demoPrint('$perms 2 demo demo ${size.toString().padLeft(6)} Dec  1 09:12 ${_demoColorName(entry, dir)}');
       }
-      if (!all) return;
-      _demoPrint('drwxr-xr-x 3 demo demo   4096 Dec  1 09:12 .\ndrwxr-xr-x 3 root root   4096 Dec  1 08:00 ..');
     } else {
-      _demoPrint(entries.map((entry) => _demoTree.containsKey(_demoAbs(entry)) ? '\x1b[38;5;39m$entry\x1b[0m' : entry).join('  '));
+      for (final entry in entries) {
+        _demoPrint(_demoColorName(entry, _demoTree.containsKey(_demoAbs(entry))));
+      }
     }
+  }
+
+  String _demoColorName(String entry, bool dir) {
+    if (dir) return '\x1b[38;5;39m$entry\x1b[0m';
+    if (entry.endsWith('.sh')) return '\x1b[38;5;113m$entry\x1b[0m';
+    if (entry.endsWith('.tar.gz') || entry.endsWith('.tgz') || entry.endsWith('.deb')) {
+      return '\x1b[38;5;203m$entry\x1b[0m';
+    }
+    return entry;
   }
 
   void _demoCd(List<String> args) {
