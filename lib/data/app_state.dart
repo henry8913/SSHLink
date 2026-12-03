@@ -575,6 +575,10 @@ class AppState extends ChangeNotifier {
     await updateSettings(_data.settings.copyWith(terminalPaletteId: id));
   }
 
+  Future<void> setProActive(bool active, {String plan = ''}) async {
+    await updateSettings(_data.settings.copyWith(proActive: active, proPlan: plan));
+  }
+
   Future<void> setTerminalFontSize(double size) async {
     await updateSettings(_data.settings.copyWith(terminalFontSize: size.clamp(9, 24)));
   }

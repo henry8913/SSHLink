@@ -52,8 +52,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
   final GlobalKey<TerminalViewState> _terminalViewKey = GlobalKey<TerminalViewState>();
   bool _keyBarVisible = true;
   bool _hadSelection = false;
-  bool _nativeSelectionMenu = Platform.isIOS;
+  // The native edit-menu overlay can block touches if iOS fails to present
+  // or dismiss it. Keep the in-app bar as the reliable default; the native
+  // path remains available behind this flag for future testing.
+  bool _nativeSelectionMenu = false;
   Timer? _longPressTimer;
+  Timer? _selectionRefresh;
   Offset? _longPressPoint;
   Timer? _ticker;
 
@@ -83,6 +87,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   @override
   void dispose() {
+    _selectionRefresh?.cancel();
+    _longPressTimer?.cancel();
     _session.terminalController.removeListener(_onSelectionChanged);
     _session.terminal.removeListener(_onTerminalContentChanged);
     _session.onMetaChord = null;
@@ -365,9 +371,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onTerminalContentChanged() {
-    // A running TUI can redraw or scroll the buffer while text is selected.
-    // Rebuild the handles so they keep following the painted highlight.
-    if (_session.terminalController.selection != null && mounted) setState(() {});
+    // A running TUI can redraw the buffer continuously. Rebuilding the whole
+    // terminal screen on every output chunk made selection feel frozen, so
+    // coalesce handle refreshes instead.
+    if (_session.terminalController.selection == null) return;
+    _selectionRefresh?.cancel();
+    _selectionRefresh = Timer(const Duration(milliseconds: 80), () {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onSelectionChanged() {

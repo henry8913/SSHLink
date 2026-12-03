@@ -87,6 +87,8 @@ class AppSettings {
     this.aiBaseUrl = 'https://api.openai.com/v1',
     this.aiModel = 'gpt-4o-mini',
     this.aiConsentAccepted = false,
+    this.proActive = false,
+    this.proPlan = '',
     this.appLockEnabled = false,
     this.appLockTimeoutSeconds = 0,
     this.sessionNotifications = false,
@@ -126,6 +128,8 @@ class AppSettings {
   final String aiBaseUrl;
   final String aiModel;
   final bool aiConsentAccepted;
+  final bool proActive;
+  final String proPlan;
   final bool appLockEnabled;
   final int appLockTimeoutSeconds;
   final bool sessionNotifications;
@@ -165,6 +169,8 @@ class AppSettings {
     String? aiBaseUrl,
     String? aiModel,
     bool? aiConsentAccepted,
+    bool? proActive,
+    String? proPlan,
     bool? appLockEnabled,
     int? appLockTimeoutSeconds,
     bool? sessionNotifications,
@@ -204,6 +210,8 @@ class AppSettings {
       aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
       aiModel: aiModel ?? this.aiModel,
       aiConsentAccepted: aiConsentAccepted ?? this.aiConsentAccepted,
+      proActive: proActive ?? this.proActive,
+      proPlan: proPlan ?? this.proPlan,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
       appLockTimeoutSeconds: appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
       sessionNotifications: sessionNotifications ?? this.sessionNotifications,
@@ -245,6 +253,8 @@ class AppSettings {
         'aiBaseUrl': aiBaseUrl,
         'aiModel': aiModel,
         'aiConsentAccepted': aiConsentAccepted,
+        'proActive': proActive,
+        'proPlan': proPlan,
         'appLockEnabled': appLockEnabled,
         'appLockTimeoutSeconds': appLockTimeoutSeconds,
         'sessionNotifications': sessionNotifications,
@@ -315,6 +325,8 @@ class AppSettings {
       aiBaseUrl: asString(json['aiBaseUrl'], 'https://api.openai.com/v1'),
       aiModel: asString(json['aiModel'], 'gpt-4o-mini'),
       aiConsentAccepted: asBool(json['aiConsentAccepted']),
+      proActive: asBool(json['proActive']),
+      proPlan: asString(json['proPlan']),
       appLockEnabled: asBool(json['appLockEnabled']),
       appLockTimeoutSeconds: asInt(json['appLockTimeoutSeconds']),
       sessionNotifications: asBool(json['sessionNotifications']),
