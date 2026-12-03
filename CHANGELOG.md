@@ -54,6 +54,7 @@ All notable changes to SSHLink are documented here. The format follows
 - tmux viene avviato senza alternate screen (`terminal-overrides`), così lo scroll usa lo scrollback locale come nella demo e non serve la copy-mode che cattura la tastiera
 - Lo scroll non apre più la tastiera: si apre solo con l'icona tastiera o toccando un campo di testo; al tap sul terminale resta il comportamento standard
 - La demo sandbox conta come sessione attiva per le notifiche: uscendo dall'app si riceve la stessa notifica di un host reale
+- Demo sandbox visibile nella lista Hosts come una riga host, con lo stesso tap per aprire il terminale
 - L'help e gli output multiriga della demo usano CRLF, quindi restano incolonnati a sinistra
 - Output demo: ogni riga viene normalizzata in CRLF, quindi help e riepiloghi restano incolonnati a sinistra
 - La barra AI genera inline, ha il tasto per inserire e quello per salvare come snippet con i campi precompilati; niente più pulsante Paste ridondante

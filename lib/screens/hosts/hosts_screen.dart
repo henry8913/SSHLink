@@ -39,6 +39,33 @@ class _HostsScreenState extends State<HostsScreen> {
     super.dispose();
   }
 
+  static final _demoHost = Host(
+    id: 'demo',
+    label: 'Demo sandbox',
+    address: 'demo.sshlink.local',
+    username: 'demo',
+    iconKey: 'terminal',
+    colorIndex: 1,
+    notes: 'A safe local Linux sandbox',
+  );
+
+  Future<void> _openDemo() async {
+    final manager = context.read<SessionManager>();
+    final session = manager.openDemo();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TerminalScreen(session: session)),
+    );
+  }
+
+  void _demoInfo() {
+    showToast(
+      context,
+      'Demo sandbox: a local Linux simulation, no server required.',
+      icon: Icons.science_outlined,
+    );
+  }
+
   Future<void> _openHost(Host host) async {
     final manager = context.read<SessionManager>();
     final session = await manager.openHost(host);
@@ -257,7 +284,7 @@ class _HostsScreenState extends State<HostsScreen> {
       return true;
     }).toList();
 
-    final activeSessions = manager.sessions.where((s) => s.isConnected && !s.isDemoSession).toList();
+    final activeSessions = manager.sessions.where((s) => s.isConnected).toList();
     final ungrouped = filtered.where((h) => h.groupId == null).toList();
 
     return Column(
@@ -365,6 +392,19 @@ class _HostsScreenState extends State<HostsScreen> {
                       ),
                     ),
                   ),
+                if (_query.isEmpty && _filter == 'all') ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: _HostRow(
+                        host: _demoHost,
+                        onTap: _openDemo,
+                        onMore: _demoInfo,
+                        onLongPress: _demoInfo,
+                      ),
+                    ),
+                  ),
+                ],
                 if (filtered.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -383,18 +423,7 @@ class _HostsScreenState extends State<HostsScreen> {
                             onPressed: _newHost,
                           ),
                         ),
-                        secondary: TextButton(
-                          onPressed: () {
-                            final session = context.read<SessionManager>().openDemo();
-                            Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => TerminalScreen(session: session)),
-                            );
-                          },
-                          child: Text(
-                            'Try a demo session',
-                            style: TextStyle(fontFamily: 'Manrope', color: c.secondaryText, fontWeight: FontWeight.w600),
-                          ),
-                        ),
+
                       ),
                     ),
                   )

@@ -130,7 +130,7 @@ void main() {
     await tester.pumpWidget(harness.app());
     await _settle(tester);
 
-    await tester.tap(find.text('New host').last);
+    await tester.tap(find.byTooltip('New host'));
     await _settle(tester);
     expect(find.text('Label'), findsOneWidget);
     expect(find.text('Hostname or IP'), findsOneWidget);
