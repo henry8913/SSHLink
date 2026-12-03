@@ -331,6 +331,25 @@ class TerminalSession extends ChangeNotifier {
     await client.run('$tmux kill-session -t ${_quoteShell(name)} 2>/dev/null || true');
   }
 
+  bool get hasTmuxSession => _tmuxCommand != null;
+
+  /// Scrolls the tmux pane history without relying on mouse mode. This is the
+  /// reliable path on a phone: tmux copy-mode owns the scrollback, so local
+  /// xterm scrolling has nothing to show while tmux is in the alternate screen.
+  Future<void> tmuxScroll({required bool down}) async {
+    final client = _client;
+    final tmux = _tmuxCommand;
+    if (client == null || tmux == null) return;
+    final command = down
+        ? '$tmux send-keys -t sshlink -X page-down 2>/dev/null || true'
+        : '$tmux copy-mode -u -t sshlink 2>/dev/null || $tmux send-keys -t sshlink -X page-up 2>/dev/null || true';
+    try {
+      await client.run(command).timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Best effort: scrolling must never break the session.
+    }
+  }
+
   static String _quoteShell(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   Future<void> _loadRemoteCommands(SSHClient client) async {
@@ -403,9 +422,7 @@ class TerminalSession extends ChangeNotifier {
       commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
     }
     if (settings.persistWithTmux && tmux.command != null) {
-      // Enable tmux mouse mode so touch scrolling can use wheel events instead
-      // of PgUp/PgDn, which on a shell recalls history instead of scrolling.
-      commands.add('${tmux.command} start-server 2>/dev/null; ${tmux.command} set -g mouse on 2>/dev/null; exec ${tmux.command} new -A -s sshlink');
+      commands.add('exec ${tmux.command} new -A -s sshlink');
     }
     if (commands.isEmpty) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {
@@ -1469,6 +1486,10 @@ All packages are up to date.''');
                         ${fast ? 'Fastfetch' : 'Neofetch'} · no network required''');
   }
   void _demoPrint(String text) {
-    terminal.write('$text\r\n');
+    final normalized = text
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .replaceAll('\n', '\r\n');
+    terminal.write('$normalized\r\n');
   }
 }
