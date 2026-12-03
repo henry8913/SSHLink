@@ -38,6 +38,8 @@ All notable changes to SSHLink are documented here. The format follows
 - Export dei segreti annullabile senza fallback in chiaro; il ripristino senza segreti disattiva l'app lock e ricarica font e tema
 - Al rientro vengono riconnesse solo le sessioni cadute
 - Le richieste AI richiedono HTTPS fuori dalla rete locale; chiave Gemini in header
+- Struttura SSHLink Pro: abbonamento mensile/annuale con in_app_purchase, paywall, ripristino acquisti e toggle di debug
+- tmux session manager: elenco sessioni, attach, nuova sessione e kill (funzione Pro)
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
 ### Changed

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/fonts/font_catalog.dart';
+import 'core/pro/pro_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/logo.dart';
@@ -50,6 +51,7 @@ class _SshLinkAppState extends State<SshLinkApp> {
       await state.ensureSessionDefaults();
       await state.ensureCommandLibrary();
       await FontManager.loadAll(state.settings.importedFonts);
+      unawaited(ProService.instance.init(state));
       _appState = state;
       _sessions = SessionManager(state);
       _installPromptHandlers(state);

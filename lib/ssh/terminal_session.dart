@@ -19,6 +19,20 @@ import 'terminal_privacy.dart';
 import 'tmux_provisioner.dart';
 import 'session_prompts.dart';
 
+class TmuxSessionInfo {
+  const TmuxSessionInfo({
+    required this.name,
+    required this.windows,
+    required this.attached,
+    this.created,
+  });
+
+  final String name;
+  final int windows;
+  final bool attached;
+  final int? created;
+}
+
 enum SessionStatus {
   idle,
   connecting,
@@ -94,6 +108,7 @@ class TerminalSession extends ChangeNotifier {
   bool _escaping = false;
   bool _disposed = false;
   final List<String> remoteCommands = [];
+  String? _tmuxCommand;
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -202,6 +217,7 @@ class TerminalSession extends ChangeNotifier {
           client,
           log: (message) => terminal.write('\r\n\x1b[38;5;244m[SSHLink] $message\x1b[0m\r\n'),
         ).timeout(const Duration(seconds: 120), onTimeout: () => const TmuxSetup(note: 'Persistent sessions timed out.'));
+        _tmuxCommand = tmux.command;
       }
 
       final shell = await client.shell(
@@ -260,6 +276,56 @@ class TerminalSession extends ChangeNotifier {
       }
     }
   }
+
+  List<TmuxSessionInfo> parseTmuxSessions(String output) {
+    final sessions = <TmuxSessionInfo>[];
+    for (final line in const LineSplitter().convert(output)) {
+      final parts = line.split('\t');
+      if (parts.length < 2) continue;
+      final name = parts[0].trim();
+      if (name.isEmpty) continue;
+      sessions.add(TmuxSessionInfo(
+        name: name,
+        windows: int.tryParse(parts[1].trim()) ?? 0,
+        attached: parts.length > 2 && parts[2].trim() == '1',
+        created: parts.length > 3 ? int.tryParse(parts[3].trim()) : null,
+      ));
+    }
+    return sessions;
+  }
+
+  Future<List<TmuxSessionInfo>> tmuxSessions() async {
+    final client = _client;
+    final tmux = _tmuxCommand;
+    if (client == null || tmux == null) return const [];
+    final output = await client.run(
+      "$tmux list-sessions -F '#{session_name}\\t#{session_windows}\\t#{session_attached}\\t#{session_created}' 2>/dev/null || true",
+    ).timeout(const Duration(seconds: 8));
+    return parseTmuxSessions(utf8.decode(output, allowMalformed: true));
+  }
+
+  Future<void> attachTmuxSession(String name) async {
+    final tmux = _tmuxCommand;
+    if (tmux == null) return;
+    final quoted = _quoteShell(name);
+    sendCommand('if [ -n "\$TMUX" ]; then $tmux switch-client -t $quoted; else exec $tmux attach -t $quoted; fi');
+  }
+
+  Future<void> newTmuxSession(String name) async {
+    final tmux = _tmuxCommand;
+    if (tmux == null) return;
+    final quoted = _quoteShell(name);
+    sendCommand('if [ -n "\$TMUX" ]; then $tmux new-session -d -s $quoted && $tmux switch-client -t $quoted; else exec $tmux new -s $quoted; fi');
+  }
+
+  Future<void> killTmuxSession(String name) async {
+    final client = _client;
+    final tmux = _tmuxCommand;
+    if (client == null || tmux == null) return;
+    await client.run('$tmux kill-session -t ${_quoteShell(name)} 2>/dev/null || true');
+  }
+
+  static String _quoteShell(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   Future<void> _loadRemoteCommands(SSHClient client) async {
     if (isDemo) return;

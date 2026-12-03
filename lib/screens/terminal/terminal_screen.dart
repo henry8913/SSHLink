@@ -14,6 +14,7 @@ import '../../core/fonts/font_catalog.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/pro/pro_gate.dart';
 import '../../platform/native_edit_menu.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/terminal_themes.dart';
@@ -35,6 +36,7 @@ import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
 import 'terminal_key_bar.dart';
 import 'terminal_suggestion_bar.dart';
+import 'tmux_sessions_sheet.dart';
 
 class TerminalScreen extends StatefulWidget {
   const TerminalScreen({super.key, required this.session});
@@ -617,6 +619,16 @@ class _TerminalScreenState extends State<TerminalScreen> {
             subtitle: 'Manual fallback if automatic setup is unavailable on this host',
             icon: Icons.layers_outlined,
             onTap: () => _setupPersistentSession(session),
+          ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: 'tmux sessions',
+            subtitle: 'Pro · switch, attach or kill remote sessions',
+            icon: Icons.layers_outlined,
+            onTap: () async {
+              final unlocked = await requirePro(context, feature: 'tmux session manager');
+              if (unlocked && mounted) await showTmuxSessions(context, session);
+            },
           ),
         ActionSheetItem(
           label: 'Session tools',

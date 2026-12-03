@@ -11,6 +11,7 @@ import '../../platform/system_settings.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
+import '../pro/pro_paywall_screen.dart';
 import '../terminal/terminal_screen.dart';
 import 'about_screen.dart';
 import 'ai_settings_screen.dart';
@@ -69,6 +70,22 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: 'Local vault · no account',
                   compact: true,
                 ),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: AppSelectRow<String>(
+                    title: 'SSHLink Pro',
+                    subtitle: app.settings.proActive
+                        ? 'Active · all Pro features unlocked'
+                        : 'Jump hosts, dashboard, multi-exec and more',
+                    valueLabel: app.settings.proActive ? 'Active' : 'Upgrade',
+                    icon: Icons.workspace_premium_outlined,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProPaywallScreen()),
+                    ),
+                    divider: false,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 AppCard(
                   padding: const EdgeInsets.all(16),
                   radius: AppRadius.xl,

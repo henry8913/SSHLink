@@ -1,0 +1,299 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/app_links.dart';
+import '../../core/pro/pro_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/layout.dart';
+import '../../core/widgets/sheets.dart';
+import '../../core/widgets/ui.dart';
+import '../../data/app_state.dart';
+
+class ProPaywallScreen extends StatefulWidget {
+  const ProPaywallScreen({super.key, this.feature});
+
+  final String? feature;
+
+  @override
+  State<ProPaywallScreen> createState() => _ProPaywallScreenState();
+}
+
+class _ProPaywallScreenState extends State<ProPaywallScreen> {
+  bool _yearly = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final app = context.watch<AppState>();
+    final pro = app.settings.proActive;
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const AppTopBar(title: 'SSHLink Pro', leading: BackButtonCircle()),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: ProService.instance,
+                builder: (context, _) {
+                  final service = ProService.instance;
+                  final monthly = service.productFor(ProService.monthlyId);
+                  final yearly = service.productFor(ProService.yearlyId);
+                  final selected = _yearly ? yearly : monthly;
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: c.primaryText.withValues(alpha: 0.08)),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: c.brand.withValues(alpha: 0.32),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Icon(Icons.workspace_premium_rounded, size: 32, color: c.onBrand),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              pro ? 'Pro attivo' : 'Fai di più con SSHLink',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 21),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              pro
+                                  ? 'Grazie per sostenere lo sviluppo. Tutte le funzioni Pro sono sbloccate.'
+                                  : 'Potenza per chi gestisce server ogni giorno, senza cloud e senza account.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, height: 1.45, color: c.secondaryText),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.feature != null) ...[
+                        const SizedBox(height: 14),
+                        InfoBanner(
+                          text: '${widget.feature} fa parte di SSHLink Pro.',
+                          icon: Icons.lock_outline_rounded,
+                          tone: BannerTone.info,
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      const SectionLabel('Cosa sblocchi'),
+                      AppCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: const [
+                            _Benefit(icon: Icons.alt_route_rounded, text: 'Jump host e catene ProxyJump'),
+                            _Benefit(icon: Icons.monitor_heart_outlined, text: 'Dashboard server: CPU, RAM, dischi, systemd, Docker'),
+                            _Benefit(icon: Icons.dynamic_feed_outlined, text: 'Multi-exec su più host'),
+                            _Benefit(icon: Icons.fiber_manual_record_outlined, text: 'Registrazione e export delle sessioni'),
+                            _Benefit(icon: Icons.layers_outlined, text: 'tmux session manager'),
+                            _Benefit(icon: Icons.widgets_outlined, text: 'Widget, Live Activity e Shortcuts'),
+                          ],
+                        ),
+                      ),
+                      if (!pro) ...[
+                        const SizedBox(height: 20),
+                        const SectionLabel('Piano'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PlanCard(
+                                title: 'Mensile',
+                                price: monthly?.price ?? ProService.monthlyFallback,
+                                suffix: '/mese',
+                                selected: !_yearly,
+                                onTap: () => setState(() => _yearly = false),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _PlanCard(
+                                title: 'Annuale',
+                                price: yearly?.price ?? ProService.yearlyFallback,
+                                suffix: '/anno',
+                                badge: '2 mesi gratis',
+                                selected: _yearly,
+                                onTap: () => setState(() => _yearly = true),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        PrimaryButton(
+                          label: service.loading
+                              ? 'Caricamento…'
+                              : selected == null
+                                  ? 'Store non disponibile'
+                                  : 'Abbonati · ${selected.price}${_yearly ? '/anno' : '/mese'}',
+                          icon: Icons.workspace_premium_rounded,
+                          height: 52,
+                          onPressed: selected == null || service.loading
+                              ? null
+                              : () async {
+                                  await service.buy(selected);
+                                },
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'L’abbonamento si rinnova automaticamente. Puoi annullarlo quando vuoi dalle impostazioni dell’App Store o di Google Play.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, height: 1.4, color: c.tertiaryText),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton(
+                          onPressed: () => service.restore(),
+                          child: const Text('Ripristina acquisti'),
+                        ),
+                        if (service.error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              service.error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: c.danger),
+                            ),
+                          ),
+                        if (kDebugMode) ...[
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await app.setProActive(true, plan: 'debug');
+                              if (context.mounted) showToast(context, 'Pro attivato in debug', icon: Icons.check_rounded);
+                            },
+                            icon: const Icon(Icons.build_outlined, size: 16),
+                            label: const Text('Attiva Pro (debug)'),
+                          ),
+                        ],
+                      ] else ...[
+                        const SizedBox(height: 20),
+                        OutlinedButton.icon(
+                          onPressed: () => ProService.instance.manageSubscription(),
+                          icon: const Icon(Icons.settings_outlined, size: 18),
+                          label: const Text('Gestisci abbonamento'),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 18,
+                        children: [
+                          TextButton(
+                            onPressed: () => launchUrl(Uri.parse(AppLinks.terms), mode: LaunchMode.externalApplication),
+                            child: const Text('Termini'),
+                          ),
+                          TextButton(
+                            onPressed: () => launchUrl(Uri.parse(AppLinks.privacyPolicy), mode: LaunchMode.externalApplication),
+                            child: const Text('Privacy'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Benefit extends StatelessWidget {
+  const _Benefit({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, size: 16, color: c.primaryText),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(text, style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, color: c.primaryText)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.title,
+    required this.price,
+    required this.suffix,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+  });
+
+  final String title;
+  final String price;
+  final String suffix;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? c.primaryText : c.primaryText.withValues(alpha: 0.1),
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(title, style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primaryText)),
+                const Spacer(),
+                if (selected) Icon(Icons.check_circle_rounded, size: 17, color: c.primaryText),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(price, style: TextStyle(fontFamily: 'Manrope', fontSize: 20, fontWeight: FontWeight.w800, color: c.primaryText)),
+            Text(suffix, style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, color: c.secondaryText)),
+            if (badge != null) ...[
+              const SizedBox(height: 6),
+              Text(badge!, style: TextStyle(fontFamily: 'Manrope', fontSize: 10, fontWeight: FontWeight.w700, color: c.success)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

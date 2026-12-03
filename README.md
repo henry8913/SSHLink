@@ -41,6 +41,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 - **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
+- **SSHLink Pro** — abbonamento mensile opzionale per jump host, dashboard server, multi-exec, registrazione e tmux manager; il core resta gratuito e senza account
 - **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
 - **Selezione nativa** — tieni premuto sul terminale per selezionare: su iOS compare il menu di sistema Copy/Paste/Select All, con maniglie trascinabili
 - **Allegati dal telefono** — fotocamera, libreria foto o documenti, con i picker nativi di iOS e Android
@@ -267,7 +268,8 @@ attivo, SSHLink ripiega sul file chiave locale descritto sopra.
 - La build Android release usa R8 con regole ProGuard per le notifiche locali.
 
 La checklist completa per App Store Connect e Play Console è in
-[`docs/STORE-COMPLIANCE.md`](docs/STORE-COMPLIANCE.md).
+[`docs/STORE-COMPLIANCE.md`](docs/STORE-COMPLIANCE.md); piani e product ID sono in
+[`docs/MONETIZATION.md`](docs/MONETIZATION.md).
 
 ## Modello di sicurezza
 
