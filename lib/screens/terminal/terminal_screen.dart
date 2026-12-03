@@ -433,7 +433,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _onTerminalScroll() {
     if (!_terminalScroll.hasClients) return;
-    final atTop = _terminalScroll.position.pixels <= 1;
+    final atTop = _terminalScroll.position.maxScrollExtent > 0 && _terminalScroll.position.pixels <= 1;
     if (atTop != _atHistoryTop) setState(() => _atHistoryTop = atTop);
   }
 

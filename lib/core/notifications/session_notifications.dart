@@ -65,6 +65,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
           unawaited(NotificationService.cancelSession(id));
         }
         unawaited(LiveActivity.endAll());
+        unawaited(LiveActivity.endAll());
       case AppLifecycleState.inactive:
         break;
     }
