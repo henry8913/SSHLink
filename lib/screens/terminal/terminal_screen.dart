@@ -459,6 +459,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 SectionLabel('Typing'),
                 _TipRow(icon: Icons.touch_app_outlined, text: 'Tap the terminal to type with the system keyboard. The key bar above the keyboard has Esc, Tab, Ctrl, Alt, arrows and Enter.'),
                 _TipRow(icon: Icons.keyboard_alt_outlined, text: 'Use the sticky modifiers in the key bar for shortcuts like Ctrl+C, Ctrl+D or Alt+arrow.'),
+                _TipRow(icon: Icons.exit_to_app_rounded, text: 'If a command opens a pager (the “Lines … (END)” screen), press q to exit. Add q to the key bar in Settings → Terminal → Key bar.'),
                 SectionLabel('Select and copy'),
                 _TipRow(icon: Icons.text_fields_rounded, text: 'Long-press a word to select it. Drag the blue handles to extend the selection.'),
                 _TipRow(icon: Icons.content_copy_rounded, text: 'The selection bar offers Copy, Paste, Select All and AI. Copy also works from the clipboard button at the top.'),
@@ -869,143 +870,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
     );
   }
 
-  Future<void> _showTheme() async {
-    final current = _session.paletteId;
-    final value = await showAppSheet<String>(
+  Future<void> _showTheme() {
+    return showAppSheet<void>(
       context,
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SheetHeader(title: 'Terminal theme', subtitle: 'Saved for ${_session.host.displayName}', onClose: () => Navigator.pop(sheetContext)),
-          Flexible(
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
-                    padding: const EdgeInsets.all(12),
-                    radius: 16,
-                    shadow: false,
-                    border: true,
-                    color: _session.host.terminalPaletteId == null ? sheetContext.colors.surfaceAlt : null,
-                    onTap: () => Navigator.pop(sheetContext, '__global__'),
-                    child: Row(
-                      children: [
-                        Icon(Icons.public_rounded, size: 20, color: sheetContext.colors.primaryText),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Use global theme', style: Theme.of(sheetContext).textTheme.titleMedium),
-                              Text(
-                                TerminalPalette.resolve(context.read<AppState>().settings.terminalPaletteId, Theme.of(sheetContext).brightness).name,
-                                style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: sheetContext.colors.secondaryText),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
-                    padding: const EdgeInsets.all(12),
-                    radius: 16,
-                    shadow: false,
-                    border: true,
-                    onTap: () => Navigator.pop(sheetContext, '__customize__'),
-                    child: Row(
-                      children: [
-                        Icon(Icons.tune_rounded, size: 20, color: sheetContext.colors.primaryText),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Customize current theme', style: Theme.of(sheetContext).textTheme.titleMedium),
-                              Text(
-                                'Start from ${TerminalPalette.resolve(_session.paletteId, Theme.of(sheetContext).brightness).name}',
-                                style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: sheetContext.colors.secondaryText),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                for (final palette in TerminalPalette.choices(Theme.of(sheetContext).brightness))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppCard(
-                      padding: const EdgeInsets.all(12),
-                      radius: 16,
-                      shadow: false,
-                      border: true,
-                      color: current == palette.id ? sheetContext.colors.surfaceAlt : null,
-                      onTap: () => Navigator.pop(sheetContext, palette.id),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 40,
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(color: palette.theme.background, borderRadius: BorderRadius.circular(10)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(width: 30, height: 4, decoration: BoxDecoration(color: palette.theme.green, borderRadius: BorderRadius.circular(2))),
-                                const SizedBox(height: 4),
-                                Container(width: 20, height: 4, decoration: BoxDecoration(color: palette.theme.blue, borderRadius: BorderRadius.circular(2))),
-                                const SizedBox(height: 4),
-                                Container(width: 26, height: 4, decoration: BoxDecoration(color: palette.theme.yellow, borderRadius: BorderRadius.circular(2))),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(palette.name, style: Theme.of(sheetContext).textTheme.titleMedium)),
-                          if (current == palette.id) const Icon(Icons.check_circle_rounded, size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      expand: true,
+      builder: (_) => _ThemeSheet(session: _session),
     );
-    if (value == null || !mounted) return;
-    if (value == '__customize__') {
-      final base = TerminalPalette.resolve(_session.paletteId, Theme.of(context).brightness);
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => CustomThemeScreen(
-          initialColors: themeToColors(base.theme),
-          initialName: base.name,
-          basePaletteId: base.id,
-        ),
-      ));
-      return;
-    }
-    if (value == '__global__') {
-      await _session.state.patchHost(
-        _session.host.id,
-        (host) => host.copyWith(clearPalette: true),
-      );
-      _session.updateAppearance(palette: _session.state.settings.terminalPaletteId);
-      return;
-    }
-    await _session.state.patchHost(
-      _session.host.id,
-      (host) => host.copyWith(terminalPaletteId: value),
-    );
-    _session.updateAppearance(palette: value);
   }
 
   void _scrollBottom() {
@@ -1324,6 +1194,217 @@ class _SelectionAction extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ThemeSheet extends StatefulWidget {
+  const _ThemeSheet({required this.session});
+
+  final TerminalSession session;
+
+  @override
+  State<_ThemeSheet> createState() => _ThemeSheetState();
+}
+
+class _ThemeSheetState extends State<_ThemeSheet> {
+  late bool _usingGlobal;
+  late String _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    final host = widget.session.state.hostById(widget.session.host.id);
+    _usingGlobal = host?.terminalPaletteId == null;
+    _selected = _usingGlobal ? '__global__' : widget.session.paletteId;
+  }
+
+  Future<void> _apply(String id) async {
+    final session = widget.session;
+    if (id == '__global__') {
+      await session.state.patchHost(session.host.id, (host) => host.copyWith(clearPalette: true));
+      session.updateAppearance(palette: session.state.settings.terminalPaletteId);
+      if (mounted) {
+        setState(() {
+          _usingGlobal = true;
+          _selected = '__global__';
+        });
+      }
+      return;
+    }
+    await session.state.patchHost(session.host.id, (host) => host.copyWith(terminalPaletteId: id));
+    session.updateAppearance(palette: id);
+    if (mounted) {
+      setState(() {
+        _usingGlobal = false;
+        _selected = id;
+      });
+    }
+  }
+
+  Future<void> _customize() async {
+    final session = widget.session;
+    final brightness = Theme.of(context).brightness;
+    final base = _usingGlobal
+        ? TerminalPalette.resolve(session.state.settings.terminalPaletteId, brightness)
+        : TerminalPalette.resolve(_selected, brightness);
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CustomThemeScreen(
+        initialColors: themeToColors(base.theme),
+        initialName: base.name,
+        basePaletteId: base.id,
+      ),
+    ));
+    if (!mounted) return;
+    await session.state.patchHost(
+      session.host.id,
+      (host) => host.copyWith(terminalPaletteId: TerminalPalette.customId),
+    );
+    session.updateAppearance(palette: TerminalPalette.customId);
+    if (mounted) {
+      setState(() {
+        _usingGlobal = false;
+        _selected = TerminalPalette.customId;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final brightness = Theme.of(context).brightness;
+    final palettes = TerminalPalette.choices(brightness);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SheetHeader(
+          title: 'Terminal theme',
+          subtitle: 'Saved for ${widget.session.host.displayName}',
+          onClose: () => Navigator.pop(context),
+        ),
+        Flexible(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            children: [
+              _ThemeChoice(
+                title: 'Use global theme',
+                subtitle: TerminalPalette.resolve(widget.session.state.settings.terminalPaletteId, brightness).name,
+                selected: _usingGlobal,
+                leading: Icon(Icons.public_rounded, size: 20, color: c.primaryText),
+                onTap: () => _apply('__global__'),
+              ),
+              for (final palette in palettes)
+                _ThemeChoice(
+                  title: palette.name,
+                  subtitle: palette.isLight ? 'Light' : 'Dark',
+                  selected: !_usingGlobal && _selected == palette.id,
+                  leading: _ThemeSwatch(palette: palette),
+                  onTap: () => _apply(palette.id),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Row(
+            children: [
+              Expanded(
+                child: SecondaryButton(
+                  label: 'Done',
+                  icon: Icons.check_rounded,
+                  onPressed: () => Navigator.pop(context),
+                  height: 48,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PrimaryButton(
+                  label: 'Customize',
+                  icon: Icons.tune_rounded,
+                  onPressed: _customize,
+                  height: 48,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeChoice extends StatelessWidget {
+  const _ThemeChoice({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.leading,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final Widget leading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        padding: const EdgeInsets.all(12),
+        radius: 16,
+        shadow: false,
+        border: true,
+        color: selected ? c.surfaceAlt : null,
+        onTap: onTap,
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  Text(subtitle, style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, color: c.secondaryText)),
+                ],
+              ),
+            ),
+            if (selected) Icon(Icons.check_circle_rounded, size: 20, color: c.primaryText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({required this.palette});
+
+  final TerminalPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 52,
+      height: 40,
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(color: palette.theme.background, borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: 30, height: 4, decoration: BoxDecoration(color: palette.theme.green, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 4),
+          Container(width: 20, height: 4, decoration: BoxDecoration(color: palette.theme.blue, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 4),
+          Container(width: 26, height: 4, decoration: BoxDecoration(color: palette.theme.yellow, borderRadius: BorderRadius.circular(2))),
+        ],
       ),
     );
   }

@@ -48,6 +48,7 @@ class TerminalKeyBar extends StatelessWidget {
     'end': 'end',
     'pgup': 'pg↑',
     'pgdn': 'pg↓',
+    'q': 'q',
     'slash': '/',
     'dash': '-',
     'pipe': '|',

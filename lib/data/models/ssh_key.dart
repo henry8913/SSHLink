@@ -18,6 +18,14 @@ enum SshKeyType {
       };
 }
 
+/// Masks a fingerprint for lists: first four and last four characters.
+String maskFingerprint(String fingerprint) {
+  final prefix = fingerprint.startsWith('SHA256:') ? 'SHA256:' : '';
+  final value = prefix.isEmpty ? fingerprint : fingerprint.substring(prefix.length);
+  if (value.length <= 8) return fingerprint;
+  return '$prefix${value.substring(0, 4)}…${value.substring(value.length - 4)}';
+}
+
 class SshKey {
   const SshKey({
     required this.id,
@@ -41,10 +49,9 @@ class SshKey {
   final bool imported;
   final String comment;
 
-  String get shortFingerprint {
-    if (fingerprint.length <= 22) return fingerprint;
-    return '${fingerprint.substring(0, 12)}…${fingerprint.substring(fingerprint.length - 8)}';
-  }
+  /// Masked fingerprint for lists: first four and last four characters.
+  /// The full value stays available in the key details and via the eye toggle.
+  String get shortFingerprint => maskFingerprint(fingerprint);
 
   SshKey copyWith({
     String? name,

@@ -15,6 +15,7 @@ import 'font_picker_sheet.dart';
 import 'theme_apply_sheet.dart';
 
 const _extraKeys = <String>[
+  'q',
   'delete',
   'colon',
   'ctrl-c',
@@ -50,6 +51,7 @@ const _keyLabels = <String, String>{
   'end': 'End',
   'pgup': 'PgUp',
   'pgdn': 'PgDn',
+  'q': 'q',
   'slash': '/',
   'dash': '-',
   'pipe': '|',

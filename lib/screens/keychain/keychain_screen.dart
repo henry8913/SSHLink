@@ -177,33 +177,9 @@ class KeychainScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             for (var i = 0; i < known.length; i++) ...[
-                              InkWell(
+                              _KnownHostRow(
+                                host: known[i],
                                 onTap: () => _showKnownHost(context, known[i]),
-                                borderRadius: BorderRadius.circular(10),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 11),
-                                  child: Row(
-                                    children: [
-                                      AppIconTile(icon: Icons.dns_rounded, size: 34, radius: 10),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(known[i].endpoint, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13.5)),
-                                            Text(
-                                              known[i].fingerprint,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontFamily: AppTheme.monoFamily, fontSize: 9.5, color: c.secondaryText),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Icon(Icons.chevron_right_rounded, size: 18, color: c.tertiaryText),
-                                    ],
-                                  ),
-                                ),
                               ),
                               if (i != known.length - 1) const AppDivider(indent: 44),
                             ],
@@ -280,9 +256,76 @@ class KeychainScreen extends StatelessWidget {
   }
 }
 
-class _KeyCard extends StatelessWidget {
+class _KnownHostRow extends StatefulWidget {
+  const _KnownHostRow({required this.host, required this.onTap});
+
+  final KnownHost host;
+  final VoidCallback onTap;
+
+  @override
+  State<_KnownHostRow> createState() => _KnownHostRowState();
+}
+
+class _KnownHostRowState extends State<_KnownHostRow> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            AppIconTile(icon: Icons.dns_rounded, size: 34, radius: 10),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.host.endpoint, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13.5)),
+                  Text(
+                    _revealed ? widget.host.fingerprint : maskFingerprint(widget.host.fingerprint),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: AppTheme.monoFamily, fontSize: 9.5, color: c.secondaryText),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: _revealed ? 'Hide fingerprint' : 'Show fingerprint',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: Icon(
+                _revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                size: 18,
+                color: c.tertiaryText,
+              ),
+              onPressed: () => setState(() => _revealed = !_revealed),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 18, color: c.tertiaryText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyCard extends StatefulWidget {
   const _KeyCard({required this.sshKey});
   final SshKey sshKey;
+
+  @override
+  State<_KeyCard> createState() => _KeyCardState();
+}
+
+class _KeyCardState extends State<_KeyCard> {
+  bool _revealed = false;
+
+  SshKey get sshKey => widget.sshKey;
 
   @override
   Widget build(BuildContext context) {
@@ -323,7 +366,9 @@ class _KeyCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${sshKey.type.label} · ${sshKey.shortFingerprint}',
+                  '${sshKey.type.label} · ${_revealed ? sshKey.fingerprint : sshKey.shortFingerprint}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 9.5, color: c.secondaryText),
                 ),
                 if (users.isNotEmpty) ...[
@@ -337,6 +382,17 @@ class _KeyCard extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+          IconButton(
+            tooltip: _revealed ? 'Hide fingerprint' : 'Show fingerprint',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            icon: Icon(
+              _revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              size: 18,
+              color: c.tertiaryText,
+            ),
+            onPressed: () => setState(() => _revealed = !_revealed),
           ),
           PopupMenuButton<String>(
             icon: Icon(Icons.more_horiz_rounded, size: 19, color: c.tertiaryText),

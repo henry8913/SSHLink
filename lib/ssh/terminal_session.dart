@@ -704,6 +704,7 @@ class TerminalSession extends ChangeNotifier {
       'insert': '\x1b[2~',
       'enter': '\r',
       'enter-newline': '\n',
+      'q': 'q',
       'slash': '/',
       'dash': '-',
       'pipe': '|',
@@ -969,16 +970,46 @@ class TerminalSession extends ChangeNotifier {
   String _demoBuffer = '';
   final bool _demoUnlocked = true;
 
+  final Map<String, List<String>> _demoTree = {
+    '/home/demo': ['Documents', 'Projects', 'README.md', 'deploy.sh', 'notes.txt'],
+    '/home/demo/Documents': ['budget.md', 'todo.txt'],
+    '/home/demo/Projects': ['sshlink', 'api'],
+    '/home/demo/Projects/sshlink': ['README.md', 'pubspec.yaml', 'lib'],
+    '/home/demo/Projects/sshlink/lib': ['main.dart', 'terminal.dart', 'store.dart'],
+    '/home/demo/Projects/api': ['server.py', 'requirements.txt'],
+  };
+
+  final Map<String, String> _demoFiles = {
+    '/home/demo/README.md':
+        '# SSHLink\n\nA fast, private SSH client for iPhone, Android, macOS,\nWindows and Linux. No account, no cloud: your vault stays on\nthe device.\n\nThis is a demo session. Open the Hosts tab to add a real server.',
+    '/home/demo/notes.txt':
+        'Remember: rotate the homelab deploy key next Friday.\nThe staging box lives behind the jump host.\nTry the AI bar above the keyboard and the command suggestions.',
+    '/home/demo/deploy.sh':
+        '#!/usr/bin/env bash\nset -euo pipefail\necho "Deploying SSHLink demo..."\nsleep 1\necho "Done."',
+    '/home/demo/Documents/budget.md':
+        '# Homelab budget\n\n- VPS ................ 5 EUR/month\n- Domain ............. 12 EUR/year\n- Coffee ............. too much',
+    '/home/demo/Documents/todo.txt':
+        '- Test the tmux manager\n- Try a custom theme\n- Import the ssh config\n- Enable Face ID',
+    '/home/demo/Projects/sshlink/README.md':
+        '# SSHLink\n\nFlutter SSH client with local vault, SFTP, tunnels,\ntmux persistence, themes, fonts and AI commands.',
+    '/home/demo/Projects/sshlink/pubspec.yaml':
+        'name: sshlink\ndescription: A fast, private SSH client.\nversion: 1.0.0+1\n',
+    '/home/demo/Projects/api/server.py':
+        'from http.server import HTTPServer, SimpleHTTPRequestHandler\n\nHTTPServer(("0.0.0.0", 8080), SimpleHTTPRequestHandler).serve_forever()\n',
+    '/home/demo/Projects/api/requirements.txt': 'fastapi==0.115.0\nuvicorn==0.32.0\n',
+    '/etc/os-release':
+        'PRETTY_NAME="SSHLink Demo Linux 1.0"\nNAME="SSHLink Demo"\nVERSION_ID="1.0"\nID=sshlink\nHOME_URL="https://github.com/henry8913/SSHLink"\n',
+  };
+
+  String _demoCwd = '/home/demo';
+
   void _startDemo() {
     terminal.write('\x1b[2J\x1b[H');
     terminal.write('\x1b[38;5;191m●\x1b[0m  \x1b[1mSSHLink demo\x1b[0m\r\n');
-    terminal.write('   A safe sandbox session. No server required.\r\n');
-    terminal.write('   Type \x1b[38;5;191mhelp\x1b[0m to see the available commands.\r\n\r\n');
+    terminal.write('   A safe Linux sandbox. No server required.\r\n\r\n');
+    terminal.write('   Try: \x1b[38;5;113mneofetch\x1b[0m · \x1b[38;5;113mls -la\x1b[0m · \x1b[38;5;113mtop\x1b[0m · \x1b[38;5;113msudo apt update\x1b[0m · \x1b[38;5;113mtmux ls\x1b[0m\r\n');
+    terminal.write('   Or type \x1b[38;5;191mhelp\x1b[0m for all commands.\r\n\r\n');
     _demoPrompt();
-  }
-
-  void _demoPrompt() {
-    terminal.write('\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m~\x1b[0m \x1b[38;5;191m❯\x1b[0m ');
   }
 
   void _demoInput(String data) {
@@ -990,7 +1021,7 @@ class TerminalSession extends ChangeNotifier {
         final command = _demoBuffer;
         _demoBuffer = '';
         _demoExecute(command);
-        _demoPrompt();
+        if (status == SessionStatus.connected) _demoPrompt();
       } else if (char == '\x7f' || char == '\b') {
         if (_demoBuffer.isNotEmpty) {
           _demoBuffer = _demoBuffer.substring(0, _demoBuffer.length - 1);
@@ -1021,8 +1052,14 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void _replaceDemoLine(String text) {
-    terminal.write('\r\x1b[2K\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m~\x1b[0m \x1b[38;5;191m❯\x1b[0m $text');
+    final display = _demoCwd == '/home/demo' ? '~' : _demoCwd.replaceFirst('/home/demo', '~');
+    terminal.write('\r\x1b[2K\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m$display\x1b[0m \x1b[38;5;191m❯\x1b[0m $text');
     _demoBuffer = text;
+  }
+
+  void _demoPrompt() {
+    final display = _demoCwd == '/home/demo' ? '~' : _demoCwd.replaceFirst('/home/demo', '~');
+    terminal.write('\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m$display\x1b[0m \x1b[38;5;191m❯\x1b[0m ');
   }
 
   void _demoExecute(String raw) {
@@ -1033,89 +1070,182 @@ class TerminalSession extends ChangeNotifier {
       _demoHistoryIndex = _demoHistory.length;
     }
     final parts = command.split(RegExp(r'\s+'));
-    final name = parts.first;
-    final args = parts.skip(1).toList();
+    var name = parts.first;
+    var args = parts.skip(1).toList();
+
+    if (name == 'sudo') {
+      _demoPrint('\x1b[38;5;245m[sudo] password for demo: ********\x1b[0m');
+      if (args.isEmpty) return;
+      name = args.first;
+      args = args.skip(1).toList();
+    }
+
     switch (name) {
       case 'help':
         _demoPrint('''
 \x1b[38;5;191mSSHLink demo shell\x1b[0m
-Available commands:
-  help              this message
-  neofetch          pretty system summary
-  ls [-la]          list the demo filesystem
-  pwd               print working directory
-  whoami            current user
-  hostname          machine name
-  date              current date
-  uname -a          kernel information
-  uptime            system uptime
-  df -h             disk usage
-  free -h           memory usage
-  echo <text>       print text
-  cat <file>        read a demo file
-  history           command history
-  clear             clear the screen
-  exit              close the demo
+  help                  this message
+  neofetch / fastfetch  system summary
+  ls [-la]              list the current directory
+  cd <dir>              change directory
+  pwd / tree            working directory and tree
+  cat <file>            read a file
+  whoami / hostname     identity
+  date / uptime         time
+  uname [-a]            kernel
+  df -h / free -h       disk and memory
+  ps / top              processes
+  ip addr / ping        network
+  curl / docker / git   simulated tools
+  systemctl / tmux      services and sessions
+  sudo <command>        run as root (demo)
+  apt update/install    simulated package manager
+  history / clear       history and screen
+  exit                  close the demo
 ''');
       case 'neofetch':
-        _demoPrint('''
-\x1b[38;5;191m       ╭──────╮       \x1b[0m  \x1b[1mdemo@sshlink\x1b[0m
-\x1b[38;5;191m       │ ▟▙   │       \x1b[0m  ────────────────
-\x1b[38;5;191m       │ ███  │       \x1b[0m  OS: SSHLink Demo
-\x1b[38;5;191m       ╰──┬─┬─╯       \x1b[0m  Kernel: 6.8.0-sshlink
-\x1b[38;5;191m          ╵ ╵         \x1b[0m  Shell: sshlink-sh 1.0
-                          Terminal: xterm-256color
-                          Memory: 128 MiB / 1024 MiB
-                          Uptime: just now
-''');
+        _demoNeofetch(fast: false);
+      case 'fastfetch':
+        _demoNeofetch(fast: true);
+      case 'sudo':
+        break;
       case 'ls':
-        _demoPrint('''
-\x1b[38;5;113mDocuments\x1b[0m  \x1b[38;5;113mProjects\x1b[0m  README.md  deploy.sh  notes.txt''');
-        break;
+        _demoList(args);
+      case 'cd':
+        _demoCd(args);
       case 'pwd':
-        _demoPrint('/home/demo');
-        break;
+        _demoPrint(_demoCwd);
+      case 'tree':
+        _demoTreePrint();
+      case 'cat':
+        _demoCat(args);
       case 'whoami':
         _demoPrint('demo');
-        break;
       case 'hostname':
         _demoPrint('sshlink-demo');
-        break;
       case 'date':
-        _demoPrint(DateTime.now().toString());
-        break;
+        _demoPrint(DateTime.now().toString().split('.').first);
       case 'uname':
-        _demoPrint('Linux sshlink-demo 6.8.0-sshlink #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux');
-        break;
+        _demoPrint(args.contains('-a')
+            ? 'Linux sshlink-demo 6.8.0-sshlink #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux'
+            : 'Linux');
       case 'uptime':
         _demoPrint(' 09:41:00 up 3 days, 4:20, 1 user, load average: 0.14, 0.12, 0.09');
-        break;
       case 'df':
         _demoPrint('''
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/vda1        80G   24G   52G  32% /
-tmpfs           2.0G     0  2.0G   0% /dev/shm''');
-        break;
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+/dev/vdb1       200G   71G  119G  38% /mnt/data''');
       case 'free':
         _demoPrint('''
                total        used        free      shared  buff/cache
 Mem:           1024Mi       128Mi       640Mi       4.0Mi       256Mi
 Swap:             0B          0B          0B''');
-        break;
-      case 'echo':
-        _demoPrint(args.join(' '));
-        break;
-      case 'cat':
-        if (args.isEmpty) {
-          _demoPrint('usage: cat <file>');
-        } else if (args.first == 'README.md') {
-          _demoPrint('# SSHLink\n\nA fast, private SSH client with a single codebase for\nfive platforms. No account. No cloud. Your vault stays on\nyour device.\n\nThis is a demo session: connect a real host from the Hosts tab.');
-        } else if (args.first == 'notes.txt') {
-          _demoPrint('Remember: rotate the homelab deploy key next Friday.\nThe staging box lives behind the jump host.');
+      case 'ps':
+        _demoPrint('''
+USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root         1  0.0  0.1  22556  9216 ?        Ss   08:00   0:01 /sbin/init
+root       412  0.0  0.3  61240 18432 ?        Ss   08:00   0:00 sshd: demo [priv]
+demo       498  0.1  0.2  19840 11264 pts/0    Ss   08:01   0:00 -bash
+demo       612  0.0  0.1   9860  7168 pts/0    R+   09:41   0:00 ps''');
+      case 'top':
+      case 'htop':
+        _demoPrint('''
+top - 09:41:12 up 3 days,  4:20,  1 user,  load average: 0.14, 0.12, 0.09
+Tasks:  42 total,   1 running,  41 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.3 us,  0.7 sy,  0.0 ni, 96.8 id,  0.2 wa
+MiB Mem :   1024.0 total,    640.2 free,    128.4 used,    255.4 buff/cache
+
+    PID USER      PR  NI    VIRT    RES  %CPU  %MEM     TIME+ COMMAND
+    498 demo      20   0   19840  11264   0.3   1.1   0:00.12 bash
+      1 root      20   0   22556   9216   0.0   0.9   0:01.04 systemd
+    412 root      20   0   61240  18432   0.0   1.8   0:00.33 sshd
+''');
+      case 'ip':
+      case 'ifconfig':
+        _demoPrint('''
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500
+    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0
+    inet6 fe80::211:22ff:fe33:4455/64 scope link
+3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500
+    inet 192.168.1.87/24 brd 192.168.1.255 scope global wlan0''');
+      case 'ping':
+        _demoPrint('''
+PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
+64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=11.4 ms
+64 bytes from 1.1.1.1: icmp_seq=2 ttl=57 time=10.9 ms
+64 bytes from 1.1.1.1: icmp_seq=3 ttl=57 time=11.1 ms
+64 bytes from 1.1.1.1: icmp_seq=4 ttl=57 time=11.0 ms
+
+--- 1.1.1.1 ping statistics ---
+4 packets transmitted, 4 received, 0% packet loss''');
+      case 'curl':
+        _demoPrint('HTTP/2 200\r\ncontent-type: text/html; charset=utf-8\r\nserver: GitHub.com\r\nx-demo: true');
+      case 'docker':
+        if (args.isEmpty || args.first == 'ps') {
+          _demoPrint('''
+CONTAINER ID   IMAGE            STATUS         PORTS                  NAMES
+8f2c1a9d4b77   nginx:alpine     Up 3 days      0.0.0.0:80->80/tcp     web
+c41e77aa9021   postgres:16      Up 3 days      5432/tcp               db''');
+        } else if (args.first == 'images') {
+          _demoPrint('REPOSITORY   TAG       IMAGE ID       SIZE\nnginx        alpine    9bea9f1c1c2d   43MB\npostgres     16        7a3f2e1d0c9b   432MB');
         } else {
-          _demoPrint("cat: ${args.first}: No such file or directory");
+          _demoPrint('docker: demo supports ps and images');
         }
-        break;
+      case 'git':
+        if (args.isEmpty || args.first == 'status') {
+          _demoPrint("On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean");
+        } else if (args.first == 'log') {
+          _demoPrint('''
+commit 8f2c1a9 (HEAD -> main, origin/main)
+Author: Demo <demo@sshlink>
+Date:   Mon Dec 1 09:12:00 2026 +0100
+
+    feat: demo session
+
+commit 41c77aa
+    fix: reconnect
+''');
+        } else if (args.first == 'branch') {
+          _demoPrint('* main\n  feature/demo');
+        } else {
+          _demoPrint("git: '${args.first}' simulated in the demo");
+        }
+      case 'systemctl':
+        if (args.isEmpty || args.first == 'status') {
+          _demoPrint('● sshlink-demo.service - SSHLink demo\n     Loaded: loaded\n     Active: active (running) since Mon 09:00\n   Main PID: 1 (init)');
+        } else if (args.first == '--failed') {
+          _demoPrint('0 loaded units listed.');
+        } else {
+          _demoPrint('systemctl: simulated in the demo');
+        }
+      case 'tmux':
+        if (args.isEmpty || args.first == 'ls') {
+          _demoPrint('sshlink: 2 windows (created Mon 09:00) [180x50] (attached)');
+        } else if (args.first == 'new') {
+          _demoPrint('[demo] created a new tmux session');
+        } else {
+          _demoPrint('tmux: simulated in the demo');
+        }
+      case 'apt':
+        if (args.isEmpty || args.first == 'update') {
+          _demoPrint('''
+Hit:1 http://deb.debian.org/debian trixie InRelease
+Get:2 http://security.debian.org trixie-security InRelease [48.0 kB]
+Fetched 48.0 kB in 1s (48.0 kB/s)
+Reading package lists... Done
+All packages are up to date.''');
+        } else if (args.first == 'install') {
+          final package = args.length > 1 ? args[1] : 'tmux';
+          _demoPrint('Reading package lists... Done\nBuilding dependency tree... Done\nThe following NEW packages will be installed:\n  $package\n0 upgraded, 1 newly installed, 0 to remove.\nSetting up $package ... done.');
+        } else {
+          _demoPrint('apt: demo supports update and install');
+        }
+      case 'npm':
+      case 'pip':
+      case 'pip3':
+        _demoPrint('Collecting packages...\nInstalling...\nSuccessfully installed. (demo)');
       case 'history':
         if (_demoHistory.isEmpty) {
           _demoPrint('(no history)');
@@ -1124,25 +1254,110 @@ Swap:             0B          0B          0B''');
             _demoPrint('${(i + 1).toString().padLeft(4)}  ${_demoHistory[i]}');
           }
         }
-        break;
       case 'clear':
         terminal.write('\x1b[2J\x1b[H');
-        break;
       case 'exit':
         terminal.write('\x1b[38;5;245mDemo session closed. Reopen it from Sessions.\x1b[0m\r\n');
         status = SessionStatus.disconnected;
         disconnectedAt = DateTime.now();
         _notify();
-        break;
       default:
-        if (command.startsWith('git ')) {
-          _demoPrint('On branch main\nYour branch is up to date with \'origin/main\'.\n\nnothing to commit, working tree clean');
+        if (command.startsWith('ssh ')) {
+          _demoPrint('The demo cannot open real SSH connections. Add a host from the Hosts tab.');
+        } else if (command.startsWith('echo ')) {
+          _demoPrint(command.substring(5));
         } else {
           _demoPrint("\x1b[38;5;245msh: $name: command not found. Try 'help'.\x1b[0m");
         }
     }
   }
 
+  void _demoList(List<String> args) {
+    final entries = _demoTree[_demoCwd] ?? const <String>[];
+    final detailed = args.any((arg) => arg.contains('l'));
+    final all = args.any((arg) => arg.contains('a'));
+    if (detailed) {
+      _demoPrint('total ${entries.length * 4}');
+      for (final entry in entries) {
+        final dir = _demoTree.containsKey(_demoAbs(entry));
+        final size = dir ? 4096 : 128 + entry.length * 17;
+        final name = dir ? '\x1b[38;5;39m$entry\x1b[0m' : entry;
+        _demoPrint('${dir ? 'drwxr-xr-x' : '-rw-r--r--'} 2 demo demo ${size.toString().padLeft(6)} Dec  1 09:12 $name');
+      }
+      if (!all) return;
+      _demoPrint('drwxr-xr-x 3 demo demo   4096 Dec  1 09:12 .\ndrwxr-xr-x 3 root root   4096 Dec  1 08:00 ..');
+    } else {
+      _demoPrint(entries.map((entry) => _demoTree.containsKey(_demoAbs(entry)) ? '\x1b[38;5;39m$entry\x1b[0m' : entry).join('  '));
+    }
+  }
+
+  void _demoCd(List<String> args) {
+    if (args.isEmpty || args.first == '~') {
+      _demoCwd = '/home/demo';
+      return;
+    }
+    final target = args.first == '..'
+        ? (_demoCwd == '/home/demo' ? '/' : _demoCwd.substring(0, _demoCwd.lastIndexOf('/')))
+        : _demoAbs(args.first);
+    if (_demoTree.containsKey(target)) {
+      _demoCwd = target;
+    } else {
+      _demoPrint('cd: ${args.first}: No such directory');
+    }
+  }
+
+  String _demoAbs(String path) {
+    if (path.startsWith('/')) return path;
+    if (path == '.') return _demoCwd;
+    return '${_demoCwd == '/' ? '' : _demoCwd}/$path';
+  }
+
+  void _demoCat(List<String> args) {
+    if (args.isEmpty) {
+      _demoPrint('usage: cat <file>');
+      return;
+    }
+    final path = _demoAbs(args.first);
+    final text = _demoFiles[path] ?? (args.first == '/etc/os-release' ? _demoFiles['/etc/os-release'] : null);
+    if (text == null) {
+      _demoPrint('cat: ${args.first}: No such file or directory');
+      return;
+    }
+    _demoPrint(text);
+  }
+
+  void _demoTreePrint() {
+    _demoPrint(_demoCwd);
+    final entries = _demoTree[_demoCwd] ?? const <String>[];
+    for (var i = 0; i < entries.length; i++) {
+      final last = i == entries.length - 1;
+      final entry = entries[i];
+      final dir = _demoTree.containsKey(_demoAbs(entry));
+      _demoPrint('${last ? '└──' : '├──'} ${dir ? '\x1b[38;5;39m$entry\x1b[0m' : entry}');
+      if (dir) {
+        final children = _demoTree[_demoAbs(entry)] ?? const <String>[];
+        for (var j = 0; j < children.length; j++) {
+          _demoPrint('${last ? '    ' : '│   '}${j == children.length - 1 ? '└──' : '├──'} ${children[j]}');
+        }
+      }
+    }
+  }
+
+  void _demoNeofetch({required bool fast}) {
+    _demoPrint('''
+\x1b[38;5;191m      .--.      \x1b[0m  \x1b[1mdemo@sshlink\x1b[0m
+\x1b[38;5;191m     |o_o |     \x1b[0m  ────────────────────────
+\x1b[38;5;191m     |:_/ |     \x1b[0m  OS: SSHLink Demo Linux 1.0
+\x1b[38;5;191m    //   \\ \\    \x1b[0m  Host: Raspberry Pi 4 Model B (demo)
+\x1b[38;5;191m   (|     | )   \x1b[0m  Kernel: 6.8.0-sshlink
+\x1b[38;5;191m  /'\\_   _/`\\  \x1b[0m  Uptime: 3 days, 4 hours
+\x1b[38;5;191m  \\___)=(___/  \x1b[0m  Shell: sshlink-sh 1.0
+                        Terminal: xterm-256color
+                        CPU: BCM2711 (4) @ 1.50 GHz
+                        Memory: 816 MiB / 3.71 GiB
+                        Disk (/): 13 GiB / 57 GiB
+                        ${fast ? 'Fastfetch' : 'Neofetch'} · no network required''');
+  }
   void _demoPrint(String text) {
     terminal.write('$text\r\n');
   }
