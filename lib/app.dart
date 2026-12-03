@@ -43,6 +43,7 @@ class _SshLinkAppState extends State<SshLinkApp> {
       final store = await LocalStore.open();
       final state = AppState(store: store);
       await state.load();
+      await state.ensureSessionDefaults();
       await state.ensureCommandLibrary();
       _appState = state;
       _sessions = SessionManager(state);

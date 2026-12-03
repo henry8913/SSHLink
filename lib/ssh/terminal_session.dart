@@ -203,6 +203,7 @@ class TerminalSession extends ChangeNotifier {
 
       _writeEnvironmentAndStartup();
       _startAutoForwards();
+      unawaited(_checkTmuxAvailable());
       unawaited(_detectDeviceInfo(client));
     } catch (error) {
       _teardown();
@@ -217,6 +218,24 @@ class TerminalSession extends ChangeNotifier {
           }
         });
       }
+    }
+  }
+
+  Future<void> _checkTmuxAvailable() async {
+    if (isDemo || !settings.persistWithTmux) return;
+    final client = _client;
+    if (client == null) return;
+    try {
+      final output = await client
+          .run('command -v tmux >/dev/null 2>&1 && echo yes || echo no')
+          .timeout(const Duration(seconds: 6));
+      final answer = utf8.decode(output, allowMalformed: true).trim();
+      if (answer == 'no' && isConnected) {
+        terminal.write('\r\n\x1b[33m[SSHLink] tmux is not installed on this host. '
+            'Remote sessions will not survive a disconnect. Install it with: sudo apt install tmux\x1b[0m\r\n');
+      }
+    } catch (_) {
+      // Detection is best effort.
     }
   }
 

@@ -434,6 +434,18 @@ class AppState extends ChangeNotifier {
   // History
   // ---------------------------------------------------------------------------
 
+  /// One-time migration for installs created before session persistence was
+  /// enabled by default. Explicit choices made after this version are kept.
+  Future<void> ensureSessionDefaults() async {
+    if (_data.settings.sessionPersistenceVersion >= 1) return;
+    _data.settings = _data.settings.copyWith(
+      persistWithTmux: true,
+      resumeSessions: true,
+      sessionPersistenceVersion: 1,
+    );
+    _changed();
+  }
+
   Future<void> setOpenSessionState(List<String> hostIds, String? activeHostId) async {
     final sameIds = _data.openHostIds.length == hostIds.length &&
         List.generate(hostIds.length, (index) => _data.openHostIds[index] == hostIds[index]).every((same) => same);
