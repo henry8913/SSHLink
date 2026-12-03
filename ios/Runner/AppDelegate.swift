@@ -14,6 +14,15 @@ import UserNotifications
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    DeepLinkPlugin.shared.receive(url)
+    return super.application(app, open: url, options: options)
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeEditMenu") {
@@ -21,6 +30,13 @@ import UserNotifications
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SystemSettings") {
       SystemSettingsPlugin.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeepLinks") {
+      DeepLinkPlugin.register(with: registrar)
+    }
+    if #available(iOS 16.2, *),
+      let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LiveActivity") {
+      LiveActivityPlugin.register(with: registrar)
     }
   }
 }

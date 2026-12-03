@@ -24,6 +24,7 @@ import 'package:sshlink/screens/settings/appearance_screen.dart';
 import 'package:sshlink/screens/settings/terminal_settings_screen.dart';
 import 'package:sshlink/screens/settings/ai_settings_screen.dart';
 import 'package:sshlink/screens/lock/app_lock_gate.dart';
+import 'package:sshlink/screens/pro/pro_paywall_screen.dart';
 import 'package:sshlink/screens/hosts/host_editor_screen.dart';
 import 'package:sshlink/screens/hosts/connection_info_sheet.dart';
 import 'package:sshlink/screens/snippets/snippet_editor_screen.dart';
@@ -518,7 +519,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await _settle(tester);
     expect(find.text('Connection info'), findsOneWidget);
-    expect(find.text('ssh deploy@10.0.0.42 -p 2222'), findsOneWidget);
+    expect(find.text('ssh -p 2222 deploy@10.0.0.42'), findsOneWidget);
     expect(find.textContaining('SSH key'), findsOneWidget);
     expect(find.textContaining('ssh-ed25519'), findsWidgets);
   });
@@ -551,6 +552,9 @@ void main() {
     _setSurface(tester, const Size(390, 844));
     final harness = await _createHarness();
     addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: harness.state),
@@ -603,6 +607,9 @@ void main() {
     _setSurface(tester, const Size(390, 844));
     final harness = await _createHarness();
     addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: harness.state),
@@ -699,6 +706,33 @@ void main() {
     expect(find.text('raspberrypi'), findsOneWidget);
     expect(find.text('93.45.23.9'), findsOneWidget);
     expect(find.text('192.168.1.50'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Pro page always shows plans, prices and Free vs Pro', (tester) async {
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: harness.state),
+        ChangeNotifierProvider<SessionManager>.value(value: harness.sessions),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.build(brightness: Brightness.light, accent: const Color(0xFF1A1A1A), onAccent: Colors.white),
+        home: const ProPaywallScreen(),
+      ),
+    ));
+    await _settle(tester);
+    await tester.scrollUntilVisible(find.text('FREE E PRO A CONFRONTO'), 400, scrollable: find.byType(Scrollable).first);
+    expect(find.text('FREE E PRO A CONFRONTO'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Mensile'), 400, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Mensile'), findsOneWidget);
+    expect(find.text('Annuale'), findsOneWidget);
+    expect(find.textContaining('4,99'), findsWidgets);
+    expect(find.textContaining('44,99'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

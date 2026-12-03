@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'models/app_settings.dart';
 import 'models/forward_rule.dart';
 import 'models/host.dart';
+import 'models/open_window.dart';
 import 'models/snippet.dart';
 import 'models/ssh_key.dart';
 import 'starter_commands.dart';
@@ -44,7 +45,9 @@ class AppState extends ChangeNotifier {
   List<KnownHost> get knownHosts => List.unmodifiable(_data.knownHosts);
   List<ForwardRule> get forwards => List.unmodifiable(_data.forwards);
   List<CommandHistoryEntry> get history => List.unmodifiable(_data.history);
+  List<OpenWindow> get openWindows => List.unmodifiable(_data.openWindows);
   List<String> get openHostIds => List.unmodifiable(_data.openHostIds);
+  String? get activeWindowId => _data.activeWindowId;
   String? get activeHostId => _data.activeHostId;
 
   bool get hasAnyHosts => _data.hosts.isNotEmpty;
@@ -195,8 +198,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> deleteHost(String id) async {
     _data.hosts.removeWhere((h) => h.id == id);
-    _data.openHostIds.removeWhere((hostId) => hostId == id);
+    _data.openWindows.removeWhere((window) => window.hostId == id);
     if (_data.activeHostId == id) _data.activeHostId = null;
+    if (!_data.openWindows.any((window) => window.windowId == _data.activeWindowId)) {
+      _data.activeWindowId = null;
+    }
     _data.forwards.removeWhere((f) => f.hostId == id);
     await vault.remove(SecretKeys.hostPassword(id));
     _data.history.removeWhere((h) => h.hostId == id);
@@ -464,14 +470,29 @@ class AppState extends ChangeNotifier {
     if (changed) _changed();
   }
 
-  Future<void> setOpenSessionState(List<String> hostIds, String? activeHostId) async {
-    final sameIds = _data.openHostIds.length == hostIds.length &&
-        List.generate(hostIds.length, (index) => _data.openHostIds[index] == hostIds[index]).every((same) => same);
-    if (sameIds && _data.activeHostId == activeHostId) return;
-    _data.openHostIds
+  Future<void> setOpenSessionState(List<OpenWindow> windows, String? activeWindowId) async {
+    final same = _data.openWindows.length == windows.length &&
+        List.generate(windows.length, (index) {
+          final current = _data.openWindows[index];
+          final next = windows[index];
+          return current.windowId == next.windowId &&
+              current.hostId == next.hostId &&
+              current.shell == next.shell &&
+              current.isDemo == next.isDemo &&
+              current.persistent == next.persistent;
+        }).every((same) => same);
+    if (same && _data.activeWindowId == activeWindowId) return;
+    _data.openWindows
       ..clear()
-      ..addAll(hostIds);
-    _data.activeHostId = activeHostId;
+      ..addAll(windows);
+    _data.activeWindowId = activeWindowId;
+    _data.activeHostId = null;
+    for (final window in windows) {
+      if (window.windowId == activeWindowId) {
+        _data.activeHostId = window.hostId;
+        break;
+      }
+    }
     _changed();
   }
 

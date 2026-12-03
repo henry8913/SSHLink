@@ -54,6 +54,7 @@ class Host {
     this.lastConnectedAt,
     this.keepAliveSeconds = 30,
     this.legacyForwardAgent = false,
+    this.jumpHostId,
     this.detectedUsername = '',
     this.detectedHostname = '',
     this.detectedLocalIp = '',
@@ -84,6 +85,9 @@ class Host {
   final DateTime? lastConnectedAt;
   final int keepAliveSeconds;
   final bool legacyForwardAgent;
+
+  /// Optional SSHLink host used as a jump box (ProxyJump).
+  final String? jumpHostId;
   final String detectedUsername;
   final String detectedHostname;
   final String detectedLocalIp;
@@ -144,6 +148,8 @@ class Host {
     DateTime? lastConnectedAt,
     int? keepAliveSeconds,
     bool? legacyForwardAgent,
+    String? jumpHostId,
+    bool clearJumpHost = false,
     String? detectedUsername,
     String? detectedHostname,
     String? detectedLocalIp,
@@ -174,6 +180,7 @@ class Host {
       lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
       keepAliveSeconds: keepAliveSeconds ?? this.keepAliveSeconds,
       legacyForwardAgent: legacyForwardAgent ?? this.legacyForwardAgent,
+      jumpHostId: clearJumpHost ? null : (jumpHostId ?? this.jumpHostId),
       detectedUsername: detectedUsername ?? this.detectedUsername,
       detectedHostname: detectedHostname ?? this.detectedHostname,
       detectedLocalIp: detectedLocalIp ?? this.detectedLocalIp,
@@ -206,6 +213,7 @@ class Host {
         'lastConnectedAt': lastConnectedAt?.toIso8601String(),
         'keepAliveSeconds': keepAliveSeconds,
         'forwardAgent': legacyForwardAgent,
+        'jumpHostId': jumpHostId,
         'detectedUsername': detectedUsername,
         'detectedHostname': detectedHostname,
         'detectedLocalIp': detectedLocalIp,
@@ -238,6 +246,7 @@ class Host {
       lastConnectedAt: asDate(json['lastConnectedAt']),
       keepAliveSeconds: asInt(json['keepAliveSeconds'], 30),
       legacyForwardAgent: asBool(json['forwardAgent']),
+      jumpHostId: json['jumpHostId'] == null ? null : asString(json['jumpHostId']),
       detectedUsername: asString(json['detectedUsername']),
       detectedHostname: asString(json['detectedHostname']),
       detectedLocalIp: asString(json['detectedLocalIp']),

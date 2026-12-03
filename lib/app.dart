@@ -13,9 +13,11 @@ import 'core/widgets/security_dialogs.dart';
 import 'data/app_state.dart';
 import 'data/models/app_settings.dart';
 import 'data/store.dart';
+import 'platform/deep_links.dart';
 import 'screens/lock/app_lock_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/shell/app_shell.dart';
+import 'screens/terminal/terminal_screen.dart';
 import 'ssh/session_manager.dart';
 import 'ssh/session_prompts.dart';
 
@@ -33,11 +35,20 @@ class _SshLinkAppState extends State<SshLinkApp> {
   AppState? _appState;
   SessionManager? _sessions;
   Object? _error;
+  Uri? _pendingDeepLink;
 
   @override
   void initState() {
     super.initState();
     _bootstrap = _initialize();
+    unawaited(DeepLinks.listen(_onDeepLink));
+  }
+
+  @override
+  void dispose() {
+    _appState?.removeListener(_drainDeepLinks);
+    DeepLinks.dispose();
+    super.dispose();
   }
 
   Future<void> _initialize() async {
@@ -55,10 +66,49 @@ class _SshLinkAppState extends State<SshLinkApp> {
       _appState = state;
       _sessions = SessionManager(state);
       _installPromptHandlers(state);
+      state.addListener(_drainDeepLinks);
       if (mounted) setState(() {});
+      _drainDeepLinks();
     } catch (error, stack) {
       debugPrint('SSHLink bootstrap failed: $error\n$stack');
       _error = error;
+    }
+  }
+
+  void _onDeepLink(Uri link) {
+    _pendingDeepLink = link;
+    _drainDeepLinks();
+  }
+
+  /// Routes a queued `sshlink://` link once the app is ready.
+  void _drainDeepLinks() {
+    final link = _pendingDeepLink;
+    final state = _appState;
+    final sessions = _sessions;
+    if (link == null || state == null || sessions == null) return;
+    // Keep the link queued until onboarding has been completed.
+    if (!state.onboardingComplete) return;
+    _pendingDeepLink = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _routeDeepLink(link, sessions);
+    });
+  }
+
+  void _routeDeepLink(Uri link, SessionManager sessions) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return;
+    final target = link.host.isNotEmpty ? link.host.toLowerCase() : link.path.toLowerCase();
+    switch (target) {
+      case 'demo':
+      case '/demo':
+        final session = sessions.openDemo();
+        navigator.push(MaterialPageRoute(builder: (_) => TerminalScreen(session: session)));
+        break;
+      case 'hosts':
+      case '/hosts':
+        AppShell.requestedTab.value = 0;
+        navigator.popUntil((route) => route.isFirst);
+        break;
     }
   }
 

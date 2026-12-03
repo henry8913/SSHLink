@@ -9,6 +9,7 @@ import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/ssh/ssh_config_export.dart';
 import 'package:sshlink/ssh/demo_file_system.dart';
+import 'package:sshlink/ssh/scrollback_terminal.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/ssh/tmux_provisioner.dart';
 import 'package:sshlink/ssh/command_suggestions.dart';
@@ -156,6 +157,33 @@ Host *
       expect(await fs.readText('/home/demo/probe.txt'), 'hello demo');
       final updated = await fs.list('/home/demo');
       expect(updated.any((entry) => entry.name == 'probe.txt'), isTrue);
+    });
+  });
+
+  group('scrollback', () {
+    test('keeps lines scrolled away by CSI S', () {
+      final terminal = ScrollbackTerminal(maxLines: 200);
+      for (var i = 1; i <= 40; i++) {
+        terminal.write('line $i\r\n');
+      }
+      terminal.write('\x1b[20S');
+      for (var i = 41; i <= 60; i++) {
+        terminal.write('line $i\r\n');
+      }
+      final text = [for (var i = 0; i < terminal.buffer.lines.length; i++) terminal.buffer.lines[i].getText()].join('\n');
+      expect(text, contains('line 1'));
+      expect(text, contains('line 40'));
+      expect(text, contains('line 60'));
+    });
+
+    test('ignores a request to erase the scrollback', () {
+      final terminal = ScrollbackTerminal(maxLines: 200);
+      for (var i = 1; i <= 40; i++) {
+        terminal.write('keep $i\r\n');
+      }
+      terminal.write('\x1b[3J\x1b[2J\x1b[H');
+      final text = [for (var i = 0; i < terminal.buffer.lines.length; i++) terminal.buffer.lines[i].getText()].join('\n');
+      expect(text, contains('keep 1'));
     });
   });
 

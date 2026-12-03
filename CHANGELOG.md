@@ -65,6 +65,17 @@ All notable changes to SSHLink are documented here. The format follows
 - Menu di selezione ridisegnato in stile iOS con Copy, Paste, Select All e AI; overlay nativo disattivato per evitare blocchi
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
+- “New window” crea una sessione tmux separata e persistente per ogni finestra, con ripristino di tutte le tab e della finestra attiva al riavvio
+- La demo sandbox supporta più finestre indipendenti con filesystem condiviso, “New window” nel menu host e nel terminale, e storico tmux simulato
+- Pro attivo automaticamente nelle build di anteprima; il paywall mostra sempre piani, prezzi e confronto Free/Pro anche con l’abbonamento attivo
+- Jump host / ProxyJump con catene tra host salvati, verifica host key e password per ogni salto (Pro)
+- Dashboard server con load, CPU, memoria, disco, uptime, servizi falliti, container Docker e processi principali (Pro)
+- Multi-exec su più host con output separato, durata e stato per ogni server (Pro)
+- Registrazione sessione con transcript pulito, export e condivisione dal terminale (Pro)
+- Storico completo della sessione da `tmux capture-pane`, con ricerca, copia, condivisione e pulsante dedicato nel terminale
+- Lo scrollback locale conserva le righe spostate da tmux e non cancella la cronologia quando un programma invia `CSI 3J`
+- Widget iOS e Android con accesso rapido alla demo, Live Activity su iOS per le sessioni attive e App Intents/Shortcuts per aprire SSHLink
+
 ### Changed
 
 - Moduli e dialoghi si alzano sopra la tastiera e restano scrollabili

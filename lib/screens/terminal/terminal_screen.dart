@@ -25,15 +25,18 @@ import '../../data/models/app_settings.dart';
 import '../../ssh/session_manager.dart';
 import '../../ssh/remote_file_system.dart';
 import '../../ssh/terminal_session.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../forwards/forwards_screen.dart';
 import '../hosts/connection_info_sheet.dart';
 import '../hosts/host_editor_screen.dart';
 import '../sftp/sftp_screen.dart';
 import '../settings/custom_theme_screen.dart';
 import '../settings/settings_screen.dart';
+import '../tools/multi_exec_screen.dart';
 import 'ai_command_sheet.dart';
 import 'attach_sheet.dart';
 import 'extended_keys_sheet.dart';
+import 'session_history_screen.dart';
 import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
 import 'terminal_ai_bar.dart';
@@ -73,6 +76,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   double _tuiDrag = 0;
   double _historyDrag = 0;
   bool _historyMode = false;
+  bool _atHistoryTop = false;
   double _tuiWheel = 0;
   int _tuiPointers = 0;
 
@@ -84,6 +88,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
     _session.terminal.addListener(_onTerminalContentChanged);
+    _terminalScroll.addListener(_onTerminalScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -98,6 +103,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _longPressTimer?.cancel();
     _session.terminalController.removeListener(_onSelectionChanged);
     _session.terminal.removeListener(_onTerminalContentChanged);
+    _terminalScroll.removeListener(_onTerminalScroll);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _ticker?.cancel();
@@ -221,13 +227,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _switchTo(TerminalSession session) {
     _session.terminalController.removeListener(_onSelectionChanged);
     _session.terminal.removeListener(_onTerminalContentChanged);
+    _terminalScroll.removeListener(_onTerminalScroll);
     _session.onMetaChord = null;
     _session.terminal.onPrivateOSC = null;
     _session.ctrlActive = false;
     _session.altActive = false;
     _session.shiftActive = false;
     _session.metaActive = false;
-    setState(() => _session = session);
+    setState(() {
+      _session = session;
+      _atHistoryTop = false;
+    });
+    _terminalScroll.addListener(_onTerminalScroll);
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
@@ -418,6 +429,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
           if (mounted) showToast(context, 'Pasted', icon: Icons.paste_rounded);
         }
     }
+  }
+
+  void _onTerminalScroll() {
+    if (!_terminalScroll.hasClients) return;
+    final atTop = _terminalScroll.position.pixels <= 1;
+    if (atTop != _atHistoryTop) setState(() => _atHistoryTop = atTop);
   }
 
   void _onTerminalContentChanged() {
@@ -686,19 +703,22 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.data_object_rounded,
           onTap: () => showQuickCommands(context, session),
         ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: 'New window',
-            subtitle: 'Another terminal on the same host',
-            icon: Icons.open_in_new_rounded,
-            onTap: () async {
-              final newSession = await manager.openHost(session.host, forceNew: true);
-              if (!mounted) return;
-              await Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => TerminalScreen(session: newSession)),
-              );
-            },
-          ),
+        ActionSheetItem(
+          label: 'New window',
+          subtitle: session.isDemoSession
+              ? 'A separate demo shell with its own tmux session'
+              : 'An independent tmux session on the same host',
+          icon: Icons.open_in_new_rounded,
+          onTap: () async {
+            final newSession = session.isDemoSession
+                ? manager.openDemo(forceNew: true)
+                : await manager.openHost(session.host, forceNew: true);
+            if (!mounted) return;
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => TerminalScreen(session: newSession)),
+            );
+          },
+        ),
         ActionSheetItem(
           label: 'Settings',
           subtitle: 'Themes, fonts, AI, security and data',
@@ -722,6 +742,31 @@ class _TerminalScreenState extends State<TerminalScreen> {
           onTap: () => _setupPersistentSession(session),
         ),
         ActionSheetItem(
+          label: session.recorder.isRecording ? 'Stop recording' : 'Record session',
+          subtitle: session.recorder.isRecording
+              ? 'Tap to stop and share the transcript'
+              : 'Pro · save a clean text transcript of this terminal',
+          icon: session.recorder.isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record_outlined,
+          onTap: () async {
+            if (!session.recorder.isRecording) {
+              final unlocked = await requirePro(context, feature: 'session recording');
+              if (!unlocked || !mounted) return;
+              session.recorder.start();
+              showToast(context, 'Recording started', icon: Icons.fiber_manual_record_rounded);
+              setState(() {});
+              return;
+            }
+            await _shareRecording(session);
+          },
+        ),
+        if (!session.recorder.isRecording && session.recorder.bytes > 0)
+          ActionSheetItem(
+            label: 'Share last recording',
+            subtitle: '${session.recorder.lineCount} lines · ${session.recorder.bytes} bytes',
+            icon: Icons.ios_share_rounded,
+            onTap: () => _shareRecording(session),
+          ),
+        ActionSheetItem(
           label: 'tmux sessions',
             subtitle: 'Pro · switch, attach or kill remote sessions',
             icon: Icons.layers_outlined,
@@ -730,6 +775,26 @@ class _TerminalScreenState extends State<TerminalScreen> {
               if (unlocked && mounted) await showTmuxSessions(context, session);
             },
           ),
+        ActionSheetItem(
+          label: 'Server dashboard',
+          subtitle: 'Pro · CPU, memory, disk, services and Docker',
+          icon: Icons.monitor_heart_outlined,
+          onTap: () async {
+            final unlocked = await requirePro(context, feature: 'server dashboard');
+            if (!unlocked || !mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashboardScreen(session: session)));
+          },
+        ),
+        ActionSheetItem(
+          label: 'Multi-exec',
+          subtitle: 'Pro · run a command on several hosts',
+          icon: Icons.dynamic_feed_outlined,
+          onTap: () async {
+            final unlocked = await requirePro(context, feature: 'multi-exec');
+            if (!unlocked || !mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MultiExecScreen(initialHostId: session.host.id)));
+          },
+        ),
         ActionSheetItem(
           label: 'Session tools',
           subtitle: 'Snippets, history, keys and theme',
@@ -748,17 +813,23 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.folder_open_rounded,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
         ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: 'Port forwarding',
-            icon: Icons.alt_route_rounded,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForwardsScreen(session: session))),
-          ),
+        ActionSheetItem(
+          label: 'Port forwarding',
+          subtitle: session.isDemoSession ? 'Simulated local and dynamic tunnels' : null,
+          icon: Icons.alt_route_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForwardsScreen(session: session))),
+        ),
         ActionSheetItem(
           label: 'Connection info',
           subtitle: 'SSH command, user, IP and public key',
           icon: Icons.info_outline_rounded,
           onTap: () => showConnectionInfo(context, session.host),
+        ),
+        ActionSheetItem(
+          label: 'Full session history',
+          subtitle: 'Read and search everything from the start, including tmux scrollback',
+          icon: Icons.history_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionHistoryScreen(session: session))),
         ),
         ActionSheetItem(
           label: 'Scroll to bottom',
@@ -828,22 +899,34 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.edit_outlined,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditorScreen(host: session.host))),
         ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: session.canReconnect ? 'Reconnect' : 'Disconnect',
-            icon: session.canReconnect ? Icons.refresh_rounded : Icons.power_settings_new_rounded,
-            onTap: () {
-              if (session.canReconnect) {
-                manager.reconnect(session.id);
-              } else {
-                session.disconnect();
-              }
-            },
-          ),
+        ActionSheetItem(
+          label: session.canReconnect ? 'Reconnect' : 'Disconnect',
+          icon: session.canReconnect ? Icons.refresh_rounded : Icons.power_settings_new_rounded,
+          onTap: () {
+            if (session.canReconnect) {
+              manager.reconnect(session.id);
+            } else {
+              session.disconnect();
+            }
+          },
+        ),
       ],
       cancelLabel: 'Close',
     );
     if (mounted) _focusNode.requestFocus();
+  }
+
+  Future<void> _shareRecording(TerminalSession session) async {
+    session.recorder.stop();
+    if (mounted) setState(() {});
+    final file = await session.recorder.exportText();
+    if (!mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(file.path, mimeType: 'text/plain')],
+      subject: '${session.host.displayName} recording',
+      sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+    ));
   }
 
   Future<void> _setupPersistentSession(TerminalSession session) async {
@@ -1087,6 +1170,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                       onClipboard: _pasteClipboard,
                       onClipboardMenu: _showClipboard,
                       onTools: () => showSessionTools(context, session),
+                      onHistory: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionHistoryScreen(session: session))),
                       onMenu: _showMenu,
                       theme: theme,
                     ),
@@ -1143,6 +1227,38 @@ class _TerminalScreenState extends State<TerminalScreen> {
                           ),
                         ),
                       ),
+                      if (_atHistoryTop)
+                        Positioned(
+                          top: 10,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Material(
+                              color: theme.background.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(20),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => SessionHistoryScreen(session: session)),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.history_rounded, size: 14, color: theme.foreground),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Full history',
+                                        style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w700, color: theme.foreground),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (!connected)
                         _StatusOverlay(
                           session: session,
@@ -1498,6 +1614,7 @@ class _TerminalHeader extends StatelessWidget {
     required this.onClipboard,
     required this.onClipboardMenu,
     required this.onTools,
+    required this.onHistory,
     required this.onMenu,
     required this.theme,
   });
@@ -1508,6 +1625,7 @@ class _TerminalHeader extends StatelessWidget {
   final VoidCallback onClipboard;
   final VoidCallback onClipboardMenu;
   final VoidCallback onTools;
+  final VoidCallback onHistory;
   final VoidCallback onMenu;
   final TerminalTheme theme;
 
@@ -1581,6 +1699,14 @@ class _TerminalHeader extends StatelessWidget {
             foreground: foreground,
             size: 36,
             tooltip: 'Session tools',
+          ),
+          const SizedBox(width: 6),
+          _DarkCircleButton(
+            icon: Icons.history_rounded,
+            onTap: onHistory,
+            foreground: foreground,
+            size: 36,
+            tooltip: 'Full session history',
           ),
           const SizedBox(width: 6),
           if (onSftp != null) ...[
@@ -1692,12 +1818,16 @@ class _TabStrip extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         StatusDot(
-                          color: session.isConnected ? theme.green : theme.brightBlack,
+                          color: session.recorder.isRecording
+                              ? theme.red
+                              : session.isConnected
+                                  ? theme.green
+                                  : theme.brightBlack,
                           size: 5,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          session.host.displayName,
+                          session.tabTitle,
                           style: TextStyle(
                             fontFamily: 'Manrope',
                             fontSize: 11.5,

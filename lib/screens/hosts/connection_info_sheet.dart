@@ -30,7 +30,11 @@ class _ConnectionInfoSheet extends StatelessWidget {
         ? host.detectedUsername
         : (host.username.trim().isEmpty ? 'root' : host.username.trim());
     final commandHost = host.detectedPublicIp.isNotEmpty ? host.detectedPublicIp : host.address;
-    final sshCommand = 'ssh $user@$commandHost -p ${host.port}';
+    final jump = app.hostById(host.jumpHostId);
+    final jumpPart = jump == null
+        ? ''
+        : ' -J ${jump.username.isEmpty ? 'root' : jump.username}@${jump.address}:${jump.port}';
+    final sshCommand = 'ssh$jumpPart -p ${host.port} $user@$commandHost';
     final authorizedKey = key?.publicKey ?? '';
 
     return Column(
@@ -65,6 +69,13 @@ class _ConnectionInfoSheet extends StatelessWidget {
                         'Port ${host.port}  ·  ${host.authType == HostAuthType.key ? 'SSH key' : 'Password'}',
                         style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, color: c.secondaryText),
                       ),
+                      if (jump != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Via ${jump.displayName} · ${jump.connectionLine}',
+                          style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, color: c.brand),
+                        ),
+                      ],
                     ],
                   ),
                 ),

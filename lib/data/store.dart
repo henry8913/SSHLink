@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/models/app_settings.dart';
 import 'models/forward_rule.dart';
 import 'models/host.dart';
+import 'models/open_window.dart';
 import 'models/snippet.dart';
 import 'models/ssh_key.dart';
 import 'vault.dart';
@@ -19,7 +20,8 @@ class AppData {
     List<KnownHost>? knownHosts,
     List<ForwardRule>? forwards,
     List<CommandHistoryEntry>? history,
-    List<String>? openHostIds,
+    List<OpenWindow>? openWindows,
+    this.activeWindowId,
     this.activeHostId,
     AppSettings? settings,
   })  : hosts = hosts ?? <Host>[],
@@ -29,7 +31,7 @@ class AppData {
         knownHosts = knownHosts ?? <KnownHost>[],
         forwards = forwards ?? <ForwardRule>[],
         history = history ?? <CommandHistoryEntry>[],
-        openHostIds = openHostIds ?? <String>[],
+        openWindows = openWindows ?? <OpenWindow>[],
         settings = settings ?? const AppSettings();
 
   final List<Host> hosts;
@@ -39,9 +41,15 @@ class AppData {
   final List<KnownHost> knownHosts;
   final List<ForwardRule> forwards;
   final List<CommandHistoryEntry> history;
-  final List<String> openHostIds;
+
+  /// Every open tab, including multiple windows on the same host.
+  final List<OpenWindow> openWindows;
+  String? activeWindowId;
   String? activeHostId;
   AppSettings settings;
+
+  /// Legacy view kept for code (and older builds) that only needs host ids.
+  List<String> get openHostIds => [for (final window in openWindows) window.hostId];
 
   Map<String, dynamic> toJson() => {
         'hosts': hosts.map((e) => e.toJson()).toList(),
@@ -51,10 +59,33 @@ class AppData {
         'knownHosts': knownHosts.map((e) => e.toJson()).toList(),
         'forwards': forwards.map((e) => e.toJson()).toList(),
         'history': history.map((e) => e.toJson()).toList(),
+        'openWindows': openWindows.map((window) => window.toJson()).toList(),
         'openHostIds': openHostIds,
+        'activeWindowId': activeWindowId,
         'activeHostId': activeHostId,
         'settings': settings.toJson(),
       };
+
+  static List<OpenWindow> _parseWindows(Map<String, dynamic> json) {
+    if (json['openWindows'] is List) {
+      return (json['openWindows'] as List)
+          .whereType<Map>()
+          .map((raw) => OpenWindow.fromJson(raw.map((key, value) => MapEntry(key.toString(), value))))
+          .where((window) => window.hostId.isNotEmpty)
+          .toList();
+    }
+    // Migrate the single-tab-per-host format from previous versions.
+    final legacy = json['openHostIds'] is List ? (json['openHostIds'] as List).whereType<String>().toList() : <String>[];
+    return [
+      for (var index = 0; index < legacy.length; index++)
+        OpenWindow(
+          windowId: 'legacy_${index}_${legacy[index]}',
+          hostId: legacy[index],
+          shell: index == 0 ? 'sshlink' : 'sshlink-${index + 1}',
+          isDemo: legacy[index] == 'demo',
+        ),
+    ];
+  }
 
   factory AppData.fromJson(Map<String, dynamic> json) {
     List<T> parseList<T>(dynamic raw, T Function(Map<String, dynamic>) decode) {
@@ -70,7 +101,8 @@ class AppData {
       knownHosts: parseList(json['knownHosts'], KnownHost.fromJson),
       forwards: parseList(json['forwards'], ForwardRule.fromJson),
       history: parseList(json['history'], CommandHistoryEntry.fromJson),
-      openHostIds: json['openHostIds'] is List ? (json['openHostIds'] as List).whereType<String>().toList() : <String>[],
+      openWindows: _parseWindows(json),
+      activeWindowId: json['activeWindowId'] is String ? json['activeWindowId'] as String : null,
       activeHostId: json['activeHostId'] is String ? json['activeHostId'] as String : null,
       settings: json['settings'] is Map
           ? AppSettings.fromJson((json['settings'] as Map).map((k, v) => MapEntry(k.toString(), v)))

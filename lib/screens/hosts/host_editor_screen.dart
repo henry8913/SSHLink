@@ -11,6 +11,7 @@ import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../data/models/host.dart';
 import '../keychain/keychain_screen.dart';
+import '../pro/pro_paywall_screen.dart';
 
 class HostEditorScreen extends StatefulWidget {
   const HostEditorScreen({super.key, this.host, this.draft});
@@ -36,6 +37,7 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
 
   late HostAuthType _authType;
   String? _groupId;
+  String? _jumpHostId;
   String? _keyId;
   String _iconKey = 'server';
   int _colorIndex = 0;
@@ -69,6 +71,7 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
         .toList();
     _authType = host?.authType ?? HostAuthType.password;
     _groupId = host?.groupId;
+    _jumpHostId = host?.jumpHostId;
     _keyId = host?.keyId;
     _iconKey = host?.iconKey ?? 'server';
     _colorIndex = host?.colorIndex ?? 0;
@@ -120,6 +123,8 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
       username: _username.text.trim().isEmpty ? settings.defaultUsername : _username.text.trim(),
       groupId: _groupId,
       clearGroup: _groupId == null,
+      jumpHostId: _jumpHostId,
+      clearJumpHost: _jumpHostId == null,
       tags: _tags.text.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toSet().toList(),
       colorIndex: _colorIndex,
       iconKey: _iconKey,
@@ -177,6 +182,30 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
     if (!confirmed || !mounted) return;
     await context.read<AppState>().deleteHost(host.id);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _selectJumpHost() async {
+    final app = context.read<AppState>();
+    if (!app.settings.proActive) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProPaywallScreen(feature: 'Jump host')));
+      return;
+    }
+    final currentId = widget.host?.id;
+    final options = <({String value, String label, String? subtitle, IconData? icon})>[
+      (value: 'direct', label: 'Direct connection', subtitle: 'Connect straight to this server', icon: Icons.link_rounded),
+      for (final host in app.hosts)
+        if (host.id != currentId)
+          (value: host.id, label: host.displayName, subtitle: host.connectionLine, icon: HostAvatar.iconFor(host.iconKey)),
+    ];
+    final value = await showOptionSheet<String>(
+      context,
+      title: 'Jump host',
+      subtitle: 'ProxyJump through another host in your vault',
+      options: options,
+      selected: _jumpHostId ?? 'direct',
+    );
+    if (!mounted || value == null) return;
+    setState(() => _jumpHostId = value == 'direct' ? null : value);
   }
 
   Future<void> _selectGroup() async {
@@ -382,6 +411,15 @@ class _HostEditorScreenState extends State<HostEditorScreen> {
                               valueLabel: group?.name ?? 'None',
                               icon: Icons.folder_outlined,
                               onTap: _selectGroup,
+                            ),
+                            AppSelectRow<String?>(
+                              title: 'Jump host',
+                              subtitle: app.settings.proActive
+                                  ? 'Route this connection through another saved host'
+                                  : 'Pro · route through a bastion host',
+                              valueLabel: app.hostById(_jumpHostId)?.displayName ?? 'Direct',
+                              icon: Icons.alt_route_rounded,
+                              onTap: _selectJumpHost,
                             ),
                             const SizedBox(height: 2),
                             AppTextField(

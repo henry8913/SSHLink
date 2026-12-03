@@ -11,7 +11,10 @@ import '../../data/app_state.dart';
 import '../../data/models/host.dart';
 import '../../ssh/session_manager.dart';
 import '../../ssh/terminal_session.dart';
+import '../../core/pro/pro_gate.dart';
 import '../keychain/keychain_screen.dart';
+import '../tools/multi_exec_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../sftp/sftp_screen.dart';
 import '../terminal/terminal_screen.dart';
 import 'connection_info_sheet.dart';
@@ -58,11 +61,70 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
-  void _demoInfo() {
-    showToast(
+  Future<void> _demoActions() async {
+    final manager = context.read<SessionManager>();
+    await showActionSheet(
       context,
-      'Demo sandbox: a local Linux simulation, no server required.',
-      icon: Icons.science_outlined,
+      title: 'Demo sandbox',
+      subtitle: 'Local Linux simulation · no server required',
+      actions: [
+        ActionSheetItem(
+          label: 'Open demo',
+          icon: Icons.play_arrow_rounded,
+          onTap: _openDemo,
+        ),
+        ActionSheetItem(
+          label: 'New window',
+          subtitle: 'A separate demo shell with its own tmux session',
+          icon: Icons.open_in_new_rounded,
+          onTap: () async {
+            final session = manager.openDemo(forceNew: true);
+            if (!mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: session)));
+          },
+        ),
+        ActionSheetItem(
+          label: 'Browse files (SFTP)',
+          subtitle: 'Explore the simulated Linux filesystem',
+          icon: Icons.folder_open_rounded,
+          onTap: () {
+            final session = manager.openDemo();
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session)));
+          },
+        ),
+        ActionSheetItem(
+          label: 'Server dashboard',
+          subtitle: 'Pro · simulated CPU, memory, disk and Docker',
+          icon: Icons.monitor_heart_outlined,
+          onTap: () async {
+            final unlocked = await requirePro(context, feature: 'server dashboard');
+            if (!unlocked || !mounted) return;
+            final session = manager.openDemo();
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashboardScreen(session: session)));
+          },
+        ),
+        ActionSheetItem(
+          label: 'Multi-exec',
+          subtitle: 'Pro · try it with the sandbox',
+          icon: Icons.dynamic_feed_outlined,
+          onTap: () async {
+            final unlocked = await requirePro(context, feature: 'multi-exec');
+            if (!unlocked || !mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MultiExecScreen(initialHostId: 'demo')));
+          },
+        ),
+        ActionSheetItem(
+          label: 'Demo info',
+          subtitle: 'A local Linux simulation, no server required',
+          icon: Icons.science_outlined,
+          onTap: () => showToast(
+            context,
+            'Demo sandbox: a local Linux simulation, no server required.',
+            icon: Icons.science_outlined,
+          ),
+        ),
+      ],
+      cancelLabel: 'Close',
     );
   }
 
@@ -73,6 +135,27 @@ class _HostsScreenState extends State<HostsScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => TerminalScreen(session: session)),
     );
+  }
+
+  Future<void> _openDashboard(Host host) async {
+    final unlocked = await requirePro(context, feature: 'server dashboard');
+    if (!unlocked || !mounted) return;
+    final manager = context.read<SessionManager>();
+    TerminalSession session;
+    if (host.id == _demoHost.id) {
+      session = manager.openDemo();
+    } else {
+      try {
+        session = await manager.ensureConnected(host);
+      } catch (error) {
+        if (mounted) {
+          showToast(context, '$error', icon: Icons.error_outline_rounded, error: true);
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashboardScreen(session: session)));
   }
 
   Future<void> _openSftp(Host host) async {
@@ -185,6 +268,22 @@ class _HostsScreenState extends State<HostsScreen> {
           subtitle: 'Open SFTP for this host',
           icon: Icons.folder_open_rounded,
           onTap: () => _openSftp(host),
+        ),
+        ActionSheetItem(
+          label: 'Server dashboard',
+          subtitle: 'Pro · CPU, memory, disk, services and Docker',
+          icon: Icons.monitor_heart_outlined,
+          onTap: () => _openDashboard(host),
+        ),
+        ActionSheetItem(
+          label: 'Multi-exec',
+          subtitle: 'Pro · run a command on several hosts',
+          icon: Icons.dynamic_feed_outlined,
+          onTap: () async {
+            final unlocked = await requirePro(context, feature: 'multi-exec');
+            if (!unlocked || !mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MultiExecScreen(initialHostId: host.id)));
+          },
         ),
         ActionSheetItem(
           label: 'Edit host',
@@ -405,8 +504,8 @@ class _HostsScreenState extends State<HostsScreen> {
                       child: _HostRow(
                         host: _demoHost,
                         onTap: _openDemo,
-                        onMore: _demoInfo,
-                        onLongPress: _demoInfo,
+                        onMore: _demoActions,
+                        onLongPress: _demoActions,
                       ),
                     ),
                   ),
@@ -626,6 +725,7 @@ class _HostRow extends StatelessWidget {
     final manager = context.watch<SessionManager>();
     final active = manager.sessions.where((s) => s.host.id == host.id && s.isConnected).toList();
     final group = context.read<AppState>().groupById(host.groupId);
+    final jump = context.read<AppState>().hostById(host.jumpHostId);
     return GestureDetector(
       onLongPress: onLongPress,
       child: AppCard(
@@ -666,12 +766,13 @@ class _HostRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: AppTheme.monoFamily, fontSize: 11.5, color: c.secondaryText, height: 1.3),
                   ),
-                  if (host.tags.isNotEmpty || group != null) ...[
+                  if (host.tags.isNotEmpty || group != null || jump != null) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 5,
                       runSpacing: 4,
                       children: [
+                        if (jump != null) _MiniTag(label: 'via ${jump.displayName}', color: c.brand),
                         if (group != null)
                           _MiniTag(label: group.name, color: HostAvatar.tints[group.colorIndex % HostAvatar.tints.length][1]),
                         for (final tag in host.tags.take(3)) _MiniTag(label: tag),

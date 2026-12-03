@@ -9,6 +9,7 @@ String exportSshConfig(Iterable<Host> hosts) {
     ..writeln();
 
   final used = <String>{};
+  final aliases = <String, String>{};
   for (final host in hosts) {
     final base = (host.label.trim().isEmpty ? host.address : host.label.trim())
         .replaceAll(RegExp(r'\s+'), '-');
@@ -18,7 +19,11 @@ String exportSshConfig(Iterable<Host> hosts) {
       alias = '$base-$counter';
       counter++;
     }
+    aliases[host.id] = alias;
+  }
 
+  for (final host in hosts) {
+    final alias = aliases[host.id]!;
     buffer.writeln('Host $alias');
     buffer.writeln('    HostName ${host.address.trim()}');
     if (host.username.trim().isNotEmpty) {
@@ -29,6 +34,10 @@ String exportSshConfig(Iterable<Host> hosts) {
     }
     if (host.keepAliveSeconds > 0) {
       buffer.writeln('    ServerAliveInterval ${host.keepAliveSeconds}');
+    }
+    final jump = host.jumpHostId == null ? null : aliases[host.jumpHostId!];
+    if (jump != null) {
+      buffer.writeln('    ProxyJump $jump');
     }
     if (host.detectedUsername.isNotEmpty && host.username.trim().isEmpty) {
       buffer.writeln('    # detected user: ${host.detectedUsername}');

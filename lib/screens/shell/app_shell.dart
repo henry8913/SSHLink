@@ -17,6 +17,9 @@ import '../snippets/snippets_screen.dart';
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
+  /// Lets deep links and App Intents jump to a tab from outside the widget.
+  static final ValueNotifier<int> requestedTab = ValueNotifier<int>(-1);
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -28,6 +31,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    AppShell.requestedTab.addListener(_onRequestedTab);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final state = context.read<AppState>();
@@ -43,6 +47,19 @@ class _AppShellState extends State<AppShell> {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: restored)));
       }
     });
+  }
+
+  void _onRequestedTab() {
+    final value = AppShell.requestedTab.value;
+    if (value < 0) return;
+    AppShell.requestedTab.value = -1;
+    if (mounted && value != _index) setState(() => _index = value);
+  }
+
+  @override
+  void dispose() {
+    AppShell.requestedTab.removeListener(_onRequestedTab);
+    super.dispose();
   }
 
   static const _items = <NavItem>[

@@ -9,6 +9,10 @@ import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../platform/system_settings.dart';
 import '../../core/pro/pro_config.dart';
+import '../../core/pro/pro_gate.dart';
+import '../../ssh/terminal_session.dart';
+import '../dashboard/dashboard_screen.dart';
+import '../tools/multi_exec_screen.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
 import '../keychain/keychain_screen.dart';
@@ -80,9 +84,11 @@ class SettingsScreen extends StatelessWidget {
                   child: AppSelectRow<String>(
                     title: 'SSHLink Pro',
                     subtitle: app.settings.proActive
-                        ? (proPreview ? 'Active · preview build with every Pro feature unlocked' : 'Active · all Pro features unlocked')
-                        : 'Jump hosts, dashboard, multi-exec and more',
-                    valueLabel: app.settings.proActive ? 'Active' : 'Upgrade',
+                        ? (proPreview
+                            ? 'Active · preview build · plans 4,99 €/month or 44,99 €/year'
+                            : 'Active · plans 4,99 €/month or 44,99 €/year')
+                        : 'Compare Free and Pro · 4,99 €/month or 44,99 €/year',
+                    valueLabel: app.settings.proActive ? 'Plans' : 'Upgrade',
                     icon: Icons.workspace_premium_outlined,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const ProPaywallScreen()),
@@ -136,7 +142,6 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
                 const SectionLabel('Security'),
                 AppCard(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -333,6 +338,76 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
+                const SectionLabel('Pro tools'),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: Column(
+                    children: [
+                      AppSelectRow<String>(
+                        title: 'Server dashboard',
+                        subtitle: 'CPU, memory, disk, services and Docker',
+                        valueLabel: 'Open',
+                        icon: Icons.monitor_heart_outlined,
+                        onTap: () async {
+                          final unlocked = await requirePro(context, feature: 'server dashboard');
+                          if (!unlocked || !context.mounted) return;
+                          final value = await showOptionSheet<String>(
+                            context,
+                            title: 'Server dashboard',
+                            subtitle: 'Choose a host',
+                            options: [
+                              for (final host in app.hosts)
+                                (value: host.id, label: host.displayName, subtitle: host.connectionLine, icon: HostAvatar.iconFor(host.iconKey)),
+                              (value: 'demo', label: 'Demo sandbox', subtitle: 'Simulated metrics', icon: Icons.science_outlined),
+                            ],
+                          );
+                          if (value == null || !context.mounted) return;
+                          final manager = context.read<SessionManager>();
+                          TerminalSession session;
+                          if (value == 'demo') {
+                            session = manager.openDemo();
+                          } else {
+                            final host = app.hostById(value);
+                            if (host == null) return;
+                            try {
+                              session = await manager.ensureConnected(host);
+                            } catch (error) {
+                              if (context.mounted) showToast(context, '$error', icon: Icons.error_outline_rounded, error: true);
+                              return;
+                            }
+                          }
+                          if (!context.mounted) return;
+                          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashboardScreen(session: session)));
+                        },
+                      ),
+                      AppSelectRow<String>(
+                        title: 'Multi-exec',
+                        subtitle: 'Run one command on several hosts',
+                        valueLabel: 'Open',
+                        icon: Icons.dynamic_feed_outlined,
+                        onTap: () async {
+                          final unlocked = await requirePro(context, feature: 'multi-exec');
+                          if (!unlocked || !context.mounted) return;
+                          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MultiExecScreen()));
+                        },
+                      ),
+                      AppSelectRow<String>(
+                        title: 'Session recording',
+                        subtitle: 'Start and export from any terminal menu',
+                        valueLabel: 'Info',
+                        icon: Icons.fiber_manual_record_outlined,
+                        divider: false,
+                        onTap: () => showToast(
+                          context,
+                          'Open a terminal, tap … → Record session. Stop to share the transcript.',
+                          icon: Icons.fiber_manual_record_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
                 const SizedBox(height: 20),
                 const SectionLabel('About'),
                 AppCard(

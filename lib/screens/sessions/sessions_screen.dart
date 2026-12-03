@@ -3,11 +3,15 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
 import '../../ssh/terminal_session.dart';
+import '../../core/pro/pro_gate.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../sftp/sftp_screen.dart';
+import '../tools/multi_exec_screen.dart';
 import '../terminal/terminal_screen.dart';
 
 class SessionsScreen extends StatelessWidget {
@@ -101,11 +105,78 @@ class SessionsScreen extends StatelessWidget {
                       onSftp: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
                       onClose: () => manager.close(session.id),
                       onReconnect: () => manager.reconnect(session.id),
+                      onNewWindow: () async {
+                        final next = session.isDemoSession
+                            ? manager.openDemo(forceNew: true)
+                            : await manager.openHost(session.host, forceNew: true);
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(session: next)));
+                      },
                     ),
                     const SizedBox(height: 8),
                   ],
                   const SizedBox(height: 18),
                 ],
+                const SizedBox(height: 20),
+                const SectionLabel('Pro tools'),
+                AppCard(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+                  child: Column(
+                    children: [
+                      AppSelectRow<String>(
+                        title: 'Multi-exec',
+                        subtitle: 'Run one command on several hosts',
+                        valueLabel: 'Open',
+                        icon: Icons.dynamic_feed_outlined,
+                        onTap: () async {
+                          final unlocked = await requirePro(context, feature: 'multi-exec');
+                          if (!unlocked || !context.mounted) return;
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const MultiExecScreen()),
+                          );
+                        },
+                      ),
+                      AppSelectRow<String>(
+                        title: 'Server dashboard',
+                        subtitle: 'CPU, memory, disk, services and Docker',
+                        valueLabel: 'Open',
+                        icon: Icons.monitor_heart_outlined,
+                        divider: false,
+                        onTap: () async {
+                          final unlocked = await requirePro(context, feature: 'server dashboard');
+                          if (!unlocked || !context.mounted) return;
+                          final value = await showOptionSheet<String>(
+                            context,
+                            title: 'Server dashboard',
+                            subtitle: 'Choose a host',
+                            options: [
+                              for (final host in app.hosts)
+                                (value: host.id, label: host.displayName, subtitle: host.connectionLine, icon: HostAvatar.iconFor(host.iconKey)),
+                              (value: 'demo', label: 'Demo sandbox', subtitle: 'Simulated metrics', icon: Icons.science_outlined),
+                            ],
+                          );
+                          if (value == null || !context.mounted) return;
+                          final manager = context.read<SessionManager>();
+                          TerminalSession session;
+                          if (value == 'demo') {
+                            session = manager.openDemo();
+                          } else {
+                            final host = app.hostById(value);
+                            if (host == null) return;
+                            try {
+                              session = await manager.ensureConnected(host);
+                            } catch (error) {
+                              if (context.mounted) showToast(context, '$error', icon: Icons.error_outline_rounded, error: true);
+                              return;
+                            }
+                          }
+                          if (!context.mounted) return;
+                          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashboardScreen(session: session)));
+                        },
+                      ),
+                    ],
+                  ),
+                ),
                 if (recent.isNotEmpty) ...[
                   SectionLabel('Recently used', trailing: Text('${recent.length}', style: TextStyle(fontFamily: 'Manrope', fontSize: 12, color: c.tertiaryText))),
                   AppCard(
@@ -171,6 +242,7 @@ class _SessionCard extends StatelessWidget {
     required this.onSftp,
     required this.onClose,
     required this.onReconnect,
+    required this.onNewWindow,
   });
 
   final TerminalSession session;
@@ -178,6 +250,7 @@ class _SessionCard extends StatelessWidget {
   final VoidCallback onSftp;
   final VoidCallback onClose;
   final VoidCallback onReconnect;
+  final VoidCallback onNewWindow;
 
   @override
   Widget build(BuildContext context) {
@@ -238,6 +311,8 @@ class _SessionCard extends StatelessWidget {
             tooltip: 'Session actions',
             onSelected: (value) {
               switch (value) {
+                case 'new':
+                  onNewWindow();
                 case 'sftp':
                   onSftp();
                 case 'reconnect':
@@ -247,10 +322,9 @@ class _SessionCard extends StatelessWidget {
               }
             },
             itemBuilder: (context) => [
-              if (!session.isDemoSession && connected)
-                const PopupMenuItem(value: 'sftp', child: Text('Browse files')),
-              if (!session.isDemoSession)
-                const PopupMenuItem(value: 'reconnect', child: Text('Reconnect')),
+              const PopupMenuItem(value: 'new', child: Text('New window')),
+              const PopupMenuItem(value: 'sftp', child: Text('Browse files')),
+              if (!connected) const PopupMenuItem(value: 'reconnect', child: Text('Reconnect')),
               const PopupMenuItem(value: 'close', child: Text('Close session')),
             ],
           ),

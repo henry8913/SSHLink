@@ -14,25 +14,17 @@ import '../data/store.dart';
 import 'forward_manager.dart';
 import 'device_info_service.dart';
 import 'demo_file_system.dart';
+import 'demo_machine.dart';
 import 'sftp_service.dart';
 import 'command_suggestions.dart';
 import 'terminal_privacy.dart';
 import 'tmux_provisioner.dart';
+import 'tmux_session_info.dart';
+
+export 'tmux_session_info.dart';
 import 'session_prompts.dart';
-
-class TmuxSessionInfo {
-  const TmuxSessionInfo({
-    required this.name,
-    required this.windows,
-    required this.attached,
-    this.created,
-  });
-
-  final String name;
-  final int windows;
-  final bool attached;
-  final int? created;
-}
+import 'scrollback_terminal.dart';
+import 'session_recorder.dart';
 
 enum SessionStatus {
   idle,
@@ -53,9 +45,13 @@ class TerminalSession extends ChangeNotifier {
     required this.state,
     required this.settings,
     this.isDemo = false,
+    this.shellName = 'sshlink',
+    this.persistentSession = false,
+    String? windowId,
     this.onChanged,
-  }) {
-    terminal = Terminal(maxLines: 8000);
+  }) : windowId = windowId ?? const Uuid().v4() {
+    recorder = SessionRecorder(hostLabel: host.displayName);
+    terminal = ScrollbackTerminal(maxLines: 12000);
     terminal.onOutput = _handleOutput;
     terminal.onResize = _handleResize;
     terminal.onTitleChange = (title) => terminalTitle = title;
@@ -64,6 +60,7 @@ class TerminalSession extends ChangeNotifier {
     if (isDemo) {
       status = SessionStatus.connected;
       connectedAt = DateTime.now();
+      if (persistentSession) enableDemoPersistence();
       _startDemo();
     }
   }
@@ -74,10 +71,27 @@ class TerminalSession extends ChangeNotifier {
   final bool isDemo;
   final VoidCallback? onChanged;
 
+  /// Stable identity of this tab, persisted so the right window can be
+  /// restored and reactivated after a restart.
+  final String windowId;
+
+  /// tmux session attached to this window. Every window on the same host uses
+  /// its own name, so "New window" is an independent persistent shell.
+  final String shellName;
+
+  /// Demo windows can opt into the simulated persistent session.
+  bool persistentSession;
+
   final String id = const Uuid().v4();
+
+  String get tabTitle {
+    final suffix = shellName == 'sshlink' ? '' : shellName.replaceFirst('sshlink-', '');
+    return suffix.isEmpty ? host.displayName : '${host.displayName} · $suffix';
+  }
 
   late final Terminal terminal;
   final TerminalController terminalController = TerminalController();
+  late final SessionRecorder recorder;
 
   String paletteId = 'graphite';
   double fontSize = 13;
@@ -96,6 +110,8 @@ class TerminalSession extends ChangeNotifier {
   int reconnectAttempts = 0;
 
   SSHClient? _client;
+  final List<SSHClient> _jumpClients = <SSHClient>[];
+  final Map<String, String> _jumpPasswords = <String, String>{};
   SSHSession? _shell;
   RemoteFileSystem? _sftp;
   ForwardManager? _forwards;
@@ -110,12 +126,7 @@ class TerminalSession extends ChangeNotifier {
   bool _disposed = false;
   final List<String> remoteCommands = [];
   String? _tmuxCommand;
-  bool _demoPersistenceEnabled = false;
-  bool get demoPersistenceEnabled => _demoPersistenceEnabled;
-  final List<TmuxSessionInfo> _demoTmuxSessions = [
-    TmuxSessionInfo(name: 'sshlink', windows: 2, attached: true, created: 1764700000),
-    TmuxSessionInfo(name: 'deploy', windows: 1, attached: false, created: 1764703600),
-  ];
+  bool get demoPersistenceEnabled => persistentSession;
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -173,7 +184,20 @@ class TerminalSession extends ChangeNotifier {
   }
 
   Future<void> connect({bool promptForPassword = false}) async {
-    if (isDemo) return;
+    if (isDemo) {
+      if (isBusy || isConnected) return;
+      status = SessionStatus.connecting;
+      errorMessage = null;
+      _notify();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      terminal.write('\x1b[2J\x1b[H');
+      status = SessionStatus.connected;
+      connectedAt = DateTime.now();
+      disconnectedAt = null;
+      _startDemo();
+      _notify();
+      return;
+    }
     if (isBusy || isConnected) return;
     _closingIntentionally = false;
     _sensitiveInput = false;
@@ -186,11 +210,7 @@ class TerminalSession extends ChangeNotifier {
     if (promptForPassword) _cachedPassword = null;
 
     try {
-      final socket = await SSHSocket.connect(
-        host.address,
-        host.port,
-        timeout: const Duration(seconds: 15),
-      );
+      final socket = await _openTransport(host, visited: <String>{host.id});
       if (status == SessionStatus.disconnected) {
         // The user cancelled while the socket was being established.
         socket.close();
@@ -202,22 +222,7 @@ class TerminalSession extends ChangeNotifier {
         _notify();
       }
 
-      final identities = await _loadIdentities();
-
-      final client = SSHClient(
-        socket,
-        username: host.username.isEmpty ? 'root' : host.username,
-        identities: identities,
-        onVerifyHostKey: _verifyHostKey,
-        onPasswordRequest: _requestPassword,
-        onUserInfoRequest: _requestUserInfo,
-        onUserauthBanner: (banner) {
-          terminal.write('\r\n\x1b[38;5;244m$banner\x1b[0m\r\n');
-        },
-        keepAliveInterval: Duration(seconds: host.keepAliveSeconds <= 0 ? 10 : host.keepAliveSeconds),
-        handshakeTimeout: const Duration(seconds: 20),
-        authTimeout: const Duration(seconds: 60),
-      );
+      final client = await _createClient(host, socket);
       _client = client;
 
       await client.authenticated.timeout(const Duration(seconds: 60));
@@ -308,17 +313,16 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void enableDemoPersistence() {
-    _demoPersistenceEnabled = true;
-    if (!_demoTmuxSessions.any((session) => session.name == 'sshlink')) {
-      _demoTmuxSessions.add(TmuxSessionInfo(name: 'sshlink', windows: 2, attached: true, created: 1764700000));
-    }
+    persistentSession = true;
+    DemoMachine.instance.persistentWindows.add(shellName);
+    DemoMachine.instance.ensureTmux(shellName);
     _demoPrint('\x1b[38;5;113m[SSHLink] Persistent sessions enabled (simulated tmux).\x1b[0m');
     _demoPrint('\x1b[38;5;245mReopen the app and this demo tab will be restored.\x1b[0m');
     _notify();
   }
 
   Future<List<TmuxSessionInfo>> tmuxSessions() async {
-    if (isDemo) return List<TmuxSessionInfo>.from(_demoTmuxSessions);
+    if (isDemo) return List<TmuxSessionInfo>.from(DemoMachine.instance.tmuxSessions);
     final client = _client;
     final tmux = _tmuxCommand;
     if (client == null || tmux == null) return const [];
@@ -341,7 +345,7 @@ class TerminalSession extends ChangeNotifier {
 
   Future<void> newTmuxSession(String name) async {
     if (isDemo) {
-      _demoTmuxSessions.add(TmuxSessionInfo(name: name, windows: 1, attached: false));
+      DemoMachine.instance.tmuxSessions.add(TmuxSessionInfo(name: name, windows: 1, attached: false));
       _demoPrint('\x1b[38;5;245m[tmux] created session $name\x1b[0m');
       return;
     }
@@ -353,7 +357,7 @@ class TerminalSession extends ChangeNotifier {
 
   Future<void> killTmuxSession(String name) async {
     if (isDemo) {
-      _demoTmuxSessions.removeWhere((session) => session.name == name);
+      DemoMachine.instance.tmuxSessions.removeWhere((session) => session.name == name);
       _demoPrint('\x1b[38;5;245m[tmux] killed session $name\x1b[0m');
       return;
     }
@@ -442,8 +446,9 @@ class TerminalSession extends ChangeNotifier {
       commands.add(
         "if $t start-server 2>/dev/null; then "
         "if ! $t show -gv terminal-overrides 2>/dev/null | grep -q 'smcup@'; then "
-        "$t set -ga terminal-overrides ',*:smcup@:rmcup@' 2>/dev/null; fi; fi; "
-        "clear; exec $t new -A -s sshlink",
+        "$t set -ga terminal-overrides ',*:smcup@:rmcup@' 2>/dev/null; fi; "
+        "$t set -g history-limit 50000 2>/dev/null; fi; "
+        "clear; exec $t new -A -s $shellName",
       );
     }
     if (commands.isEmpty) return;
@@ -455,11 +460,78 @@ class TerminalSession extends ChangeNotifier {
     });
   }
 
-  Future<List<SSHKeyPair>?> _loadIdentities() async {
-    if (host.authType != HostAuthType.key) return null;
-    final key = state.keyById(host.keyId);
+  /// Opens the TCP transport for [target]. When the host has a jump box the
+  /// connection is tunnelled through it with an SSH direct-tcpip channel,
+  /// supporting chains (jump host of a jump host).
+  Future<SSHSocket> _openTransport(Host target, {required Set<String> visited}) async {
+    final jumpId = target.jumpHostId;
+    if (jumpId == null || jumpId.isEmpty) {
+      return SSHSocket.connect(
+        target.address,
+        target.port,
+        timeout: const Duration(seconds: 15),
+      );
+    }
+    if (!state.settings.proActive) {
+      throw StateError('Jump hosts are part of SSHLink Pro. Edit the host or upgrade to use this route.');
+    }
+    final jump = state.hostById(jumpId);
+    if (jump == null) {
+      throw StateError('The jump host for ${target.displayName} no longer exists. Edit the host and choose another one.');
+    }
+    if (visited.contains(jump.id)) {
+      throw StateError('Jump host loop detected: ${target.displayName} → ${jump.displayName}.');
+    }
+    terminal.write('\r\n\x1b[38;5;244m[SSHLink] Jumping through ${jump.displayName}…\x1b[0m\r\n');
+    final jumpClient = await _connectJumpHost(jump, visited: {...visited, jump.id});
+    final channel = await jumpClient.forwardLocal(
+      target.address,
+      target.port,
+      localHost: '127.0.0.1',
+      localPort: 0,
+    );
+    return channel;
+  }
+
+  Future<SSHClient> _connectJumpHost(Host jump, {required Set<String> visited}) async {
+    final socket = await _openTransport(jump, visited: visited);
+    final client = await _createClient(jump, socket);
+    try {
+      await client.authenticated.timeout(const Duration(seconds: 60));
+      _jumpClients.add(client);
+      terminal.write('\r\n\x1b[38;5;244m[SSHLink] Jump host ${jump.displayName} ready.\x1b[0m\r\n');
+      return client;
+    } catch (error) {
+      try {
+        await client.close();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<SSHClient> _createClient(Host target, SSHSocket socket) async {
+    final identities = await _loadIdentities(target);
+    return SSHClient(
+      socket,
+      username: target.username.isEmpty ? 'root' : target.username,
+      identities: identities,
+      onVerifyHostKey: (type, fingerprint) => _verifyHostKeyFor(target, type, fingerprint),
+      onPasswordRequest: () => _requestPasswordFor(target),
+      onUserInfoRequest: (request) => _requestUserInfoFor(target, request),
+      onUserauthBanner: (banner) {
+        terminal.write('\r\n\x1b[38;5;244m${target.displayName}: $banner\x1b[0m\r\n');
+      },
+      keepAliveInterval: Duration(seconds: target.keepAliveSeconds <= 0 ? 10 : target.keepAliveSeconds),
+      handshakeTimeout: const Duration(seconds: 20),
+      authTimeout: const Duration(seconds: 60),
+    );
+  }
+
+  Future<List<SSHKeyPair>?> _loadIdentities(Host target) async {
+    if (target.authType != HostAuthType.key) return null;
+    final key = state.keyById(target.keyId);
     if (key == null) {
-      throw StateError('No SSH key selected for this host. Edit the host and choose a key.');
+      throw StateError('No SSH key selected for ${target.displayName}. Edit the host and choose a key.');
     }
     final pem = state.keyPrivate(key.id);
     if (pem == null || pem.isEmpty) {
@@ -485,9 +557,9 @@ class TerminalSession extends ChangeNotifier {
     return pairs;
   }
 
-  FutureOr<bool> _verifyHostKey(String type, Uint8List fingerprint) async {
+  FutureOr<bool> _verifyHostKeyFor(Host target, String type, Uint8List fingerprint) async {
     final fp = utf8.decode(fingerprint, allowMalformed: true);
-    final known = state.knownHostFor(host.address, host.port);
+    final known = state.knownHostFor(target.address, target.port);
     if (known != null) {
       if (known.fingerprint == fp && (known.keyType == type || known.keyType.isEmpty)) {
         return true;
@@ -495,8 +567,8 @@ class TerminalSession extends ChangeNotifier {
       status = SessionStatus.verifyingHost;
       _notify();
       final decision = await SessionPrompts.verifyHostKey(HostKeyPromptData(
-        host: host.address,
-        port: host.port,
+        host: target.address,
+        port: target.port,
         keyType: type,
         fingerprint: fp,
         previousFingerprint: known.fingerprint,
@@ -505,7 +577,7 @@ class TerminalSession extends ChangeNotifier {
       status = SessionStatus.authenticating;
       _notify();
       if (decision.accept && decision.remember) {
-        await state.trustHost(host: host.address, port: host.port, keyType: type, fingerprint: fp);
+        await state.trustHost(host: target.address, port: target.port, keyType: type, fingerprint: fp);
       }
       return decision.accept;
     }
@@ -513,44 +585,53 @@ class TerminalSession extends ChangeNotifier {
     status = SessionStatus.verifyingHost;
     _notify();
     final decision = await SessionPrompts.verifyHostKey(HostKeyPromptData(
-      host: host.address,
-      port: host.port,
+      host: target.address,
+      port: target.port,
       keyType: type,
       fingerprint: fp,
     ));
     status = SessionStatus.authenticating;
     _notify();
     if (decision.accept && decision.remember) {
-      await state.trustHost(host: host.address, port: host.port, keyType: type, fingerprint: fp);
+      await state.trustHost(host: target.address, port: target.port, keyType: type, fingerprint: fp);
     }
     return decision.accept;
   }
 
-  FutureOr<String?> _requestPassword() async {
-    final cached = _cachedPassword;
+  FutureOr<String?> _requestPasswordFor(Host target) async {
+    final isTarget = target.id == host.id;
+    final cached = isTarget ? _cachedPassword : _jumpPasswords[target.id];
     if (cached != null) return cached;
-    final saved = host.savePassword ? state.hostPassword(host.id) : null;
+    final saved = target.savePassword ? state.hostPassword(target.id) : null;
     if (saved != null && saved.isNotEmpty) {
-      _cachedPassword = saved;
+      if (isTarget) {
+        _cachedPassword = saved;
+      } else {
+        _jumpPasswords[target.id] = saved;
+      }
       return saved;
     }
     final entered = await SessionPrompts.requestPassword(PasswordPromptData(
-      host: host.address,
-      username: host.username.isEmpty ? 'root' : host.username,
+      host: target.address,
+      username: target.username.isEmpty ? 'root' : target.username,
       purpose: PasswordPurpose.password,
     ));
     if (entered == null) return null;
-    _cachedPassword = entered;
-    if (host.savePassword) {
-      await state.setHostPassword(host.id, entered);
-      await state.patchHost(host.id, (h) => h.copyWith(savePassword: true));
+    if (isTarget) {
+      _cachedPassword = entered;
+    } else {
+      _jumpPasswords[target.id] = entered;
+    }
+    if (target.savePassword) {
+      await state.setHostPassword(target.id, entered);
+      await state.patchHost(target.id, (h) => h.copyWith(savePassword: true));
     }
     return entered;
   }
 
-  FutureOr<List<String>?> _requestUserInfo(SSHUserInfoRequest request) async {
+  FutureOr<List<String>?> _requestUserInfoFor(Host target, SSHUserInfoRequest request) async {
     final answers = <String>[];
-    final saved = state.hostPassword(host.id);
+    final saved = state.hostPassword(target.id);
     for (final prompt in request.prompts) {
       final text = prompt.promptText.toLowerCase();
       if (!prompt.echo && text.contains('password') && saved != null && saved.isNotEmpty) {
@@ -558,8 +639,8 @@ class TerminalSession extends ChangeNotifier {
         continue;
       }
       final entered = await SessionPrompts.requestPassword(PasswordPromptData(
-        host: host.address,
-        username: host.username.isEmpty ? 'root' : host.username,
+        host: target.address,
+        username: target.username.isEmpty ? 'root' : target.username,
         purpose: PasswordPurpose.keyboardInteractive,
       ));
       if (entered == null) return null;
@@ -573,6 +654,7 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void _handleRemoteText(String text) {
+    recorder.record(text);
     terminal.write(text);
     _recentOutput = (_recentOutput + text).length > 400
         ? (_recentOutput + text).substring((_recentOutput + text).length - 400)
@@ -907,6 +989,38 @@ class TerminalSession extends ChangeNotifier {
     return service;
   }
 
+  /// Reads the full tmux pane history (up to the configured limit). Falls back
+  /// to the local buffer when the host has no tmux.
+  Future<String> captureHistory({int lines = 20000}) async {
+    if (isDemo) return terminal.buffer.getText();
+    final client = _client;
+    final tmux = _tmuxCommand;
+    if (client == null || tmux == null) return terminal.buffer.getText();
+    try {
+      final output = await client
+          .run("$tmux capture-pane -p -J -S -$lines 2>/dev/null || true")
+          .timeout(const Duration(seconds: 15));
+      final text = utf8.decode(output, allowMalformed: true);
+      return text.trim().isEmpty ? terminal.buffer.getText() : text;
+    } catch (_) {
+      return terminal.buffer.getText();
+    }
+  }
+
+  /// Runs a one-off command over the existing SSH transport without touching
+  /// the interactive shell. Used by the dashboard and multi-exec.
+  Future<String> runCommand(String command, {Duration timeout = const Duration(seconds: 30)}) async {
+    if (isDemo) {
+      throw StateError('The demo has no real command channel.');
+    }
+    final client = _client;
+    if (client == null || !isConnected) {
+      throw StateError('Connect to ${host.displayName} first.');
+    }
+    final output = await client.run(command).timeout(timeout);
+    return utf8.decode(output, allowMalformed: true);
+  }
+
   ForwardManager requireForwardManager() {
     final existing = _forwards;
     if (existing != null) return existing;
@@ -940,6 +1054,7 @@ class TerminalSession extends ChangeNotifier {
 
   Future<void> disconnect() async {
     _closingIntentionally = true;
+    recorder.stop();
     try {
       await _stdoutSub?.cancel().timeout(const Duration(seconds: 2));
     } catch (_) {}
@@ -965,6 +1080,11 @@ class TerminalSession extends ChangeNotifier {
   void _teardown() {
     _shell = null;
     _client = null;
+    for (final jump in _jumpClients) {
+      unawaited(jump.close());
+    }
+    _jumpClients.clear();
+    _jumpPasswords.clear();
     unawaited(_sftp?.close());
     _sftp = null;
     unawaited(_forwards?.stopAll());
@@ -980,12 +1100,17 @@ class TerminalSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _closingIntentionally = true;
+    recorder.stop();
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
     try {
       _shell?.close();
       _client?.close();
+      for (final jump in _jumpClients) {
+        jump.close();
+      }
     } catch (_) {}
+    _jumpClients.clear();
     _forwards?.dispose();
     terminalController.dispose();
     super.dispose();
@@ -1022,54 +1147,13 @@ class TerminalSession extends ChangeNotifier {
   String _demoBuffer = '';
   final bool _demoUnlocked = true;
 
-  final Map<String, List<String>> _demoTree = {
-    '/': ['home', 'etc', 'usr', 'var'],
-    '/home': ['demo'],
-    '/home/demo': ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Public', 'Templates', 'Videos', 'GitHub', 'README.md', 'deploy.sh', 'notes.txt'],
-    '/home/demo/Desktop': ['welcome.txt'],
-    '/home/demo/Documents': ['budget.md', 'todo.txt'],
-    '/home/demo/Downloads': ['sshlink.apk'],
-    '/home/demo/Music': ['playlist.m3u'],
-    '/home/demo/Pictures': ['wallpaper.png'],
-    '/home/demo/Public': ['share.txt'],
-    '/home/demo/Templates': ['empty.txt'],
-    '/home/demo/Videos': ['demo.mp4'],
-    '/home/demo/GitHub': ['sshlink', 'api'],
-    '/home/demo/GitHub/sshlink': ['README.md', 'pubspec.yaml', 'lib'],
-    '/home/demo/GitHub/sshlink/lib': ['main.dart', 'terminal.dart', 'store.dart'],
-    '/home/demo/GitHub/api': ['server.py', 'requirements.txt'],
-  };
-
-  final Map<String, String> _demoFiles = {
-    '/home/demo/README.md':
-        '# SSHLink\n\nA fast, private SSH client for iPhone, Android, macOS,\nWindows and Linux. No account, no cloud: your vault stays on\nthe device.\n\nThis is a demo session. Open the Hosts tab to add a real server.',
-    '/home/demo/notes.txt':
-        'Remember: rotate the homelab deploy key next Friday.\nThe staging box lives behind the jump host.\nTry the AI bar above the keyboard and the command suggestions.',
-    '/home/demo/deploy.sh':
-        '#!/usr/bin/env bash\nset -euo pipefail\necho "Deploying SSHLink demo..."\nsleep 1\necho "Done."',
-    '/home/demo/Documents/budget.md':
-        '# Homelab budget\n\n- VPS ................ 5 EUR/month\n- Domain ............. 12 EUR/year\n- Coffee ............. too much',
-    '/home/demo/Documents/todo.txt':
-        '- Test the tmux manager\n- Try a custom theme\n- Import the ssh config\n- Enable Face ID',
-    '/home/demo/GitHub/sshlink/README.md':
-        '# SSHLink\n\nFlutter SSH client with local vault, SFTP, tunnels,\ntmux persistence, themes, fonts and AI commands.',
-    '/home/demo/GitHub/sshlink/pubspec.yaml':
-        'name: sshlink\ndescription: A fast, private SSH client.\nversion: 1.0.0+1\n',
-    '/home/demo/GitHub/api/server.py':
-        'from http.server import HTTPServer, SimpleHTTPRequestHandler\n\nHTTPServer(("0.0.0.0", 8080), SimpleHTTPRequestHandler).serve_forever()\n',
-    '/home/demo/GitHub/api/requirements.txt': 'fastapi==0.115.0\nuvicorn==0.32.0\n',
-    '/home/demo/Desktop/welcome.txt':
-        'Welcome to the SSHLink demo.\nTry neofetch, ls -la, cd, cat, top and the AI bar.\nEverything here is simulated and local.',
-    '/home/demo/Public/share.txt': 'A shared note from the demo filesystem.\nNothing leaves the device.',
-    '/home/demo/Music/playlist.m3u': '#EXTM3U\nfocus.mp3\nrain.mp3\n',
-    '/etc/os-release':
-        'PRETTY_NAME="SSHLink Demo Linux 1.0"\nNAME="SSHLink Demo"\nVERSION_ID="1.0"\nID=sshlink\nHOME_URL="https://github.com/henry8913/SSHLink"\n',
-  };
+  Map<String, List<String>> get _demoTree => DemoMachine.instance.dirs;
 
   String _demoCwd = '/home/demo';
 
   void _startDemo() {
     terminal.write('\x1b[2J\x1b[H');
+    DemoMachine.instance.ensureTmux(shellName);
     terminal.write('\x1b[38;5;191m   .-"""-.\x1b[0m  \x1b[1mdemo@sshlink-demo\x1b[0m\r\n');
     terminal.write('\x1b[38;5;191m  /  _ _  \\\x1b[0m  ----------------\r\n');
     terminal.write('\x1b[38;5;191m |  (o|o)  |\x1b[0m  OS: SSHLink Demo Linux 1.0\r\n');
@@ -1095,6 +1179,7 @@ class TerminalSession extends ChangeNotifier {
     for (var i = 0; i < data.length; i++) {
       final char = data[i];
       if (char == '\r' || char == '\n') {
+        recorder.record('\n');
         terminal.write('\r\n');
         final command = _demoBuffer;
         _demoBuffer = '';
@@ -1124,6 +1209,7 @@ class TerminalSession extends ChangeNotifier {
         }
       } else if (char.codeUnitAt(0) >= 32) {
         _demoBuffer += char;
+        recorder.record(char);
         terminal.write(char);
       }
     }
@@ -1308,28 +1394,19 @@ All packages are up to date.''');
         if (args.isEmpty) {
           _demoPrint('usage: mkdir <name>');
         } else {
-          final path = _demoAbs(args.first);
-          _demoTree[path] = <String>[];
-          _demoTree[_demoCwd] = [...?_demoTree[_demoCwd], args.first];
+          DemoMachine.instance.mkdir(_demoAbs(args.first));
         }
       case 'touch':
         if (args.isEmpty) {
           _demoPrint('usage: touch <name>');
         } else {
-          final path = _demoAbs(args.first);
-          _demoFiles[path] = '';
-          if (!(_demoTree[_demoCwd] ?? const []).contains(args.first)) {
-            _demoTree[_demoCwd] = [...?_demoTree[_demoCwd], args.first];
-          }
+          DemoMachine.instance.writeText(_demoAbs(args.first), '');
         }
       case 'rm':
         if (args.isEmpty) {
           _demoPrint('usage: rm <name>');
         } else {
-          final path = _demoAbs(args.first);
-          _demoTree.remove(path);
-          _demoFiles.remove(path);
-          _demoTree[_demoCwd] = [...?_demoTree[_demoCwd]]..remove(args.first);
+          DemoMachine.instance.remove(_demoAbs(args.first));
         }
       case 'history':
         if (_demoHistory.isEmpty) {
@@ -1415,7 +1492,7 @@ All packages are up to date.''');
       }
       for (final entry in entries) {
         final dir = _demoTree.containsKey(_demoAbs(entry));
-        final size = dir ? 4096 : 128 + entry.length * 17;
+        final size = dir ? 4096 : DemoMachine.instance.sizeOf(_demoAbs(entry));
         final isScript = entry.endsWith('.sh');
         final perms = dir
             ? 'drwxr-xr-x'
@@ -1473,7 +1550,8 @@ All packages are up to date.''');
       return;
     }
     final path = _demoAbs(args.first);
-    final text = _demoFiles[path] ?? (args.first == '/etc/os-release' ? _demoFiles['/etc/os-release'] : null);
+    final text = DemoMachine.instance.readText(path) ??
+        (args.first == '/etc/os-release' ? DemoMachine.instance.readText('/etc/os-release') : null);
     if (text == null) {
       _demoPrint('cat: ${args.first}: No such file or directory');
       return;
@@ -1518,6 +1596,7 @@ All packages are up to date.''');
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .replaceAll('\n', '\r\n');
+    recorder.record('$normalized\r\n');
     terminal.write('$normalized\r\n');
   }
 }

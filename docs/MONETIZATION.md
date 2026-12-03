@@ -3,7 +3,7 @@
 ## Modello
 
 - **Free**: host illimitati, SSH, SFTP, tunnel, tmux, temi, font, snippet, cronologia, app lock, notifiche, AI con chiave dell'utente.
-- **Pro**: tmux session manager (disponibile ora); jump host, dashboard server, multi-exec, registrazione sessioni, widget/Live Activity/Shortcuts e sync sono in roadmap.
+- **Pro**: tmux session manager, jump host/ProxyJump, dashboard server, multi-exec, registrazione ed export sessioni, widget iOS/Android, Live Activity e Shortcuts iOS. La sincronizzazione via file è in arrivo.
 - Abbonamento **mensile** con rinnovo automatico, annullabile in qualsiasi momento.
 - Nessun account: l'abilitazione è locale e viene ripristinata dagli store.
 

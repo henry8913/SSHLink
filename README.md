@@ -41,7 +41,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 - **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
-- **SSHLink Pro** — abbonamento mensile opzionale per jump host, dashboard server, multi-exec, registrazione e tmux manager; il core resta gratuito e senza account
+- **SSHLink Pro** — abbonamento opzionale per jump host/ProxyJump, dashboard server, multi-exec, registrazione sessioni, tmux manager, widget e Live Activity; il core resta gratuito e senza account
 - **tmux manager** — elenco, attach, nuova sessione e kill delle sessioni remote
 - **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
 - **Selezione e copia** — tieni premuto sul terminale per selezionare, con barra Copy/Paste/Select All/AI e maniglie blu

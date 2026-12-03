@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/app_state.dart';
 import '../../ssh/session_manager.dart';
+import '../../platform/live_activity.dart';
 import 'notification_service.dart';
 
 /// Posts a local "session active" notification when the app goes to the
@@ -52,6 +53,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
         if (id != null) {
           unawaited(NotificationService.cancelSession(id));
         }
+        unawaited(LiveActivity.endAll());
         if (since != null && DateTime.now().difference(since).inSeconds >= 2) {
           _reconnect();
         }
@@ -62,6 +64,7 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
         if (id != null) {
           unawaited(NotificationService.cancelSession(id));
         }
+        unawaited(LiveActivity.endAll());
       case AppLifecycleState.inactive:
         break;
     }
@@ -90,13 +93,22 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
   Future<int?> _show() async {
     if (!mounted) return null;
     final settings = context.read<AppState>().settings;
-    if (!settings.sessionNotifications) return null;
-    final hosts = context
-        .read<SessionManager>()
-        .sessions
-        .map((session) => session.host.displayName)
-        .toList();
+    final sessions = context.read<SessionManager>().sessions.where((session) => session.isConnected).toList();
+    final hosts = sessions.map((session) => session.host.displayName).toSet().toList();
     if (hosts.isEmpty) return null;
+    if (settings.proActive) {
+      final started = sessions
+          .map((session) => session.connectedAt)
+          .whereType<DateTime>()
+          .fold<DateTime?>(null, (earliest, value) => earliest == null || value.isBefore(earliest) ? value : earliest);
+      unawaited(LiveActivity.start(
+        title: hosts.length == 1 ? hosts.first : '${hosts.first} +${hosts.length - 1}',
+        detail: sessions.length == 1 ? 'SSH session active' : '${sessions.length} sessions active',
+        connectedAt: started,
+        sessionCount: sessions.length,
+      ));
+    }
+    if (!settings.sessionNotifications) return null;
     return NotificationService.showSessionActive(hosts);
   }
 
