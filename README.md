@@ -35,7 +35,8 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Key bar in stile Apple** — `⌃` `⌥` `⇧` `⌘`, `⌃C`, `↵` e `fn`, con modifier sticky come su Mac
 - **File e rete** — SFTP con anteprime e port forwarding locale, remoto e SOCKS5
 - **Sicurezza locale** — vault AES-256-GCM, chiavi nel keychain, known hosts TOFU; nessun account e nessun cloud
-- **Temi che seguono l'app** — 15 palette più System, con risposte OSC per le TUI
+- **Temi che seguono l'app** — 15 palette più System e una palette Custom modificabile colore per colore, con import/export
+- **Font per programmare** — JetBrains Mono, Fira Code, IBM Plex Mono, Source Code Pro e Cascadia Code, più import di .ttf/.otf
 - **AI opzionale** — genera comandi dal linguaggio naturale con la tua API key; nessuna esecuzione automatica
 - **Blocco app** — Face ID, Touch ID o PIN anche con telefono sbloccato
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
@@ -76,6 +77,12 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - API key cifrata nel vault e nessun server SSHLink
 - rischio evidenziato, comando da copiare, inserire o salvare come snippet
 - nessuna esecuzione automatica e nessun output del terminale inviato al provider
+
+**Aspetto**
+- cinque font monospaziata inclusi, con anteprima e selezione globale
+- import di font esterni `.ttf`/`.otf` dal Files, caricati a runtime e salvati nell'app
+- tema terminale Custom: sfondo, testo, cursore, selezione e 16 colori ANSI
+- import/export di schemi colore in JSON, compatibile con i nomi dei temi Windows Terminal
 
 **Selezione e suggerimenti**
 - pressione prolungata su una parola per selezionarla, con maniglie trascinabili per estendere la selezione
@@ -277,7 +284,7 @@ La checklist completa per App Store Connect e Play Console è in
 | Verifica | Risultato |
 | --- | --- |
 | `flutter analyze` | 0 errori, 0 warning |
-| `flutter test` | 43 test offline passati (1 test di rete opzionale saltato) |
+| `flutter test` | 46 test offline passati (1 test di rete opzionale saltato) |
 | Build + avvio macOS release | passato |
 | Build + avvio simulatore iOS (iPhone 18 Pro Max, iOS 27) | passato |
 | Build release iOS su device (firmata, arm64) | passato |

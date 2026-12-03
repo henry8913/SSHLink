@@ -41,11 +41,10 @@ class _TerminalSuggestionBarState extends State<TerminalSuggestionBar> {
         final session = widget.session;
         if (!app.settings.commandSuggestions) return const SizedBox.shrink();
         if (!session.isConnected || session.isSensitiveInput) return const SizedBox.shrink();
-        if (session.terminal.isUsingAltBuffer) return const SizedBox.shrink();
         final typed = session.currentInputLine.isNotEmpty ? session.currentInputLine : session.typedLine;
         if (typed.trim().length < 2 || typed == _dismissedFor) return const SizedBox.shrink();
 
-        final suggestions = suggestCommands(typed, _pool(app));
+        final suggestions = suggestCommands(typed, _pool(app, session));
         if (suggestions.isEmpty) return const SizedBox.shrink();
 
         final theme = widget.theme;
@@ -96,7 +95,7 @@ class _TerminalSuggestionBarState extends State<TerminalSuggestionBar> {
     );
   }
 
-  List<CommandSuggestion> _pool(AppState app) {
+  List<CommandSuggestion> _pool(AppState app, TerminalSession session) {
     return [
       for (final entry in app.history.take(300))
         CommandSuggestion(
@@ -110,6 +109,8 @@ class _TerminalSuggestionBarState extends State<TerminalSuggestionBar> {
       for (final command in starterCommands)
         CommandSuggestion(command: command.command, description: command.description),
       for (final command in commonCommands) CommandSuggestion(command: command),
+      for (final command in session.remoteCommands)
+        CommandSuggestion(command: command, description: 'shell'),
     ];
   }
 }

@@ -12,6 +12,7 @@ import 'models/host.dart';
 import 'models/snippet.dart';
 import 'models/ssh_key.dart';
 import 'starter_commands.dart';
+import '../core/theme/terminal_themes.dart';
 import 'store.dart';
 import 'vault.dart';
 
@@ -132,6 +133,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       _data = await store.load();
+      TerminalPalette.customColors = _data.settings.customTerminalColors;
       _lastError = null;
     } catch (error) {
       _lastError = error.toString();
@@ -551,6 +553,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateSettings(AppSettings next) async {
     _data.settings = next;
+    TerminalPalette.customColors = next.customTerminalColors;
     _changed();
   }
 

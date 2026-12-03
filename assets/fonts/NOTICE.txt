@@ -1,0 +1,11 @@
+Bundled programming fonts
+=========================
+
+JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors
+Fira Code — Copyright 2014-2020 The Fira Code Project Authors
+IBM Plex Mono — Copyright 2017 IBM Corp.
+Source Code Pro — Copyright 2010-2024 Adobe (https://github.com/adobe-fonts/source-code-pro)
+Cascadia Code — Copyright 2019 Microsoft Corporation
+
+All of the fonts above are distributed under the SIL Open Font License 1.1.
+The full license text is in OFL.txt in this folder.

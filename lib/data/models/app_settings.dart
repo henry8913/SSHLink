@@ -1,3 +1,4 @@
+import 'imported_font.dart';
 import 'json_utils.dart';
 
 enum AppThemeMode {
@@ -60,6 +61,9 @@ class AppSettings {
     this.themeMode = AppThemeMode.system,
     this.accentName = 'Ink',
     this.terminalPaletteId = 'graphite',
+    this.terminalFontId = 'jetbrains',
+    this.customTerminalColors = const {},
+    this.importedFonts = const [],
     this.terminalFontSize = 13,
     this.terminalLineHeight = 1.18,
     this.cursorStyle = CursorStyle.block,
@@ -96,6 +100,9 @@ class AppSettings {
   final AppThemeMode themeMode;
   final String accentName;
   final String terminalPaletteId;
+  final String terminalFontId;
+  final Map<String, int> customTerminalColors;
+  final List<ImportedFont> importedFonts;
   final double terminalFontSize;
   final double terminalLineHeight;
   final CursorStyle cursorStyle;
@@ -132,6 +139,9 @@ class AppSettings {
     AppThemeMode? themeMode,
     String? accentName,
     String? terminalPaletteId,
+    String? terminalFontId,
+    Map<String, int>? customTerminalColors,
+    List<ImportedFont>? importedFonts,
     double? terminalFontSize,
     double? terminalLineHeight,
     CursorStyle? cursorStyle,
@@ -168,6 +178,9 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       accentName: accentName ?? this.accentName,
       terminalPaletteId: terminalPaletteId ?? this.terminalPaletteId,
+      terminalFontId: terminalFontId ?? this.terminalFontId,
+      customTerminalColors: customTerminalColors ?? this.customTerminalColors,
+      importedFonts: importedFonts ?? this.importedFonts,
       terminalFontSize: terminalFontSize ?? this.terminalFontSize,
       terminalLineHeight: terminalLineHeight ?? this.terminalLineHeight,
       cursorStyle: cursorStyle ?? this.cursorStyle,
@@ -206,6 +219,9 @@ class AppSettings {
         'themeMode': themeMode.name,
         'accentName': accentName,
         'terminalPaletteId': terminalPaletteId,
+        'terminalFontId': terminalFontId,
+        'customTerminalColors': customTerminalColors,
+        'importedFonts': importedFonts.map((font) => font.toJson()).toList(),
         'terminalFontSize': terminalFontSize,
         'terminalLineHeight': terminalLineHeight,
         'cursorStyle': cursorStyle.name,
@@ -265,6 +281,17 @@ class AppSettings {
       themeMode: AppThemeMode.parse(json['themeMode'] as String?),
       accentName: asString(json['accentName'], 'Ink'),
       terminalPaletteId: asString(json['terminalPaletteId'], 'graphite'),
+      terminalFontId: asString(json['terminalFontId'], 'jetbrains'),
+      customTerminalColors: {
+        if (json['customTerminalColors'] is Map)
+          for (final entry in (json['customTerminalColors'] as Map).entries)
+            if (entry.value is int) '${entry.key}': entry.value as int,
+      },
+      importedFonts: (json['importedFonts'] as List?)
+              ?.map(ImportedFont.fromJson)
+              .whereType<ImportedFont>()
+              .toList() ??
+          const [],
       terminalFontSize: asDouble(json['terminalFontSize'], 13),
       terminalLineHeight: asDouble(json['terminalLineHeight'], 1.18),
       cursorStyle: CursorStyle.parse(json['cursorStyle'] as String?),

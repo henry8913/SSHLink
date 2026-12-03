@@ -18,6 +18,10 @@ class TerminalPalette {
   /// Lets the terminal follow the app appearance instead of a fixed palette.
   static const systemId = 'system';
 
+  /// User-edited palette. Colours are ARGB values keyed by [customThemeKeys].
+  static const customId = 'custom';
+  static Map<String, int> customColors = const {};
+
   static TerminalPalette byId(String? id) {
     return terminalPalettes.firstWhere((p) => p.id == id, orElse: () => terminalPalettes.first);
   }
@@ -26,6 +30,7 @@ class TerminalPalette {
   /// picks Graphite in dark mode and Paper in light mode.
   static TerminalPalette resolve(String? id, Brightness brightness) {
     if (id == systemId) return systemFor(brightness);
+    if (id == customId) return customPalette(customColors);
     return byId(id);
   }
 
@@ -41,7 +46,43 @@ class TerminalPalette {
 
   /// Palette picker entries: System first, then the fixed palettes.
   static List<TerminalPalette> choices(Brightness brightness) {
-    return [systemFor(brightness), ...terminalPalettes];
+    return [systemFor(brightness), customPalette(customColors), ...terminalPalettes];
+  }
+
+  static TerminalPalette customPalette(Map<String, int>? colors) {
+    final base = terminalPalettes.first.theme;
+    Color pick(String key, Color fallback) => Color(colors?[key] ?? fallback.toARGB32());
+    final background = pick('background', base.background);
+    return TerminalPalette(
+      id: customId,
+      name: 'Custom',
+      isLight: background.computeLuminance() > 0.5,
+      theme: TerminalTheme(
+        cursor: pick('cursor', base.cursor),
+        selection: pick('selection', base.selection),
+        foreground: pick('foreground', base.foreground),
+        background: background,
+        black: pick('black', base.black),
+        red: pick('red', base.red),
+        green: pick('green', base.green),
+        yellow: pick('yellow', base.yellow),
+        blue: pick('blue', base.blue),
+        magenta: pick('magenta', base.magenta),
+        cyan: pick('cyan', base.cyan),
+        white: pick('white', base.white),
+        brightBlack: pick('brightBlack', base.brightBlack),
+        brightRed: pick('brightRed', base.brightRed),
+        brightGreen: pick('brightGreen', base.brightGreen),
+        brightYellow: pick('brightYellow', base.brightYellow),
+        brightBlue: pick('brightBlue', base.brightBlue),
+        brightMagenta: pick('brightMagenta', base.brightMagenta),
+        brightCyan: pick('brightCyan', base.brightCyan),
+        brightWhite: pick('brightWhite', base.brightWhite),
+        searchHitBackground: base.searchHitBackground,
+        searchHitBackgroundCurrent: base.searchHitBackgroundCurrent,
+        searchHitForeground: base.searchHitForeground,
+      ),
+    );
   }
 
   /// Builds the reply for OSC 10 (foreground), OSC 11 (background) and OSC 12
@@ -514,3 +555,51 @@ const terminalPalettes = <TerminalPalette>[
     ),
   ),
 ];
+
+
+/// Editable colours for the Custom palette, in display order.
+const customThemeKeys = <String>[
+  'background',
+  'foreground',
+  'cursor',
+  'selection',
+  'black',
+  'red',
+  'green',
+  'yellow',
+  'blue',
+  'magenta',
+  'cyan',
+  'white',
+  'brightBlack',
+  'brightRed',
+  'brightGreen',
+  'brightYellow',
+  'brightBlue',
+  'brightMagenta',
+  'brightCyan',
+  'brightWhite',
+];
+
+const customThemeLabels = <String, String>{
+  'background': 'Background',
+  'foreground': 'Text',
+  'cursor': 'Cursor',
+  'selection': 'Selection',
+  'black': 'Black',
+  'red': 'Red',
+  'green': 'Green',
+  'yellow': 'Yellow',
+  'blue': 'Blue',
+  'magenta': 'Magenta',
+  'cyan': 'Cyan',
+  'white': 'White',
+  'brightBlack': 'Bright black',
+  'brightRed': 'Bright red',
+  'brightGreen': 'Bright green',
+  'brightYellow': 'Bright yellow',
+  'brightBlue': 'Bright blue',
+  'brightMagenta': 'Bright magenta',
+  'brightCyan': 'Bright cyan',
+  'brightWhite': 'Bright white',
+};

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// One completion shown while the user types a command in the terminal.
 class CommandSuggestion {
   const CommandSuggestion({
@@ -69,4 +71,22 @@ String commandFromPromptLine(String line) {
   final marker = RegExp(r'(?:^|[\s:/~])(?:\$|#|%|❯|➜|λ)\s+(.*)$').firstMatch(text);
   final value = marker?.group(1) ?? text;
   return value.trimLeft();
+}
+
+
+/// Reads the command names printed by `compgen -c` (or a PATH scan) and keeps
+/// the ones that are safe to show as completions.
+List<String> parseRemoteCommands(String output) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final raw in const LineSplitter().convert(output)) {
+    final line = raw.trim();
+    if (line.isEmpty || line.length > 80) continue;
+    if (!RegExp(r'^[A-Za-z0-9_./+:@%-]+$').hasMatch(line)) continue;
+    if (!seen.add(line)) continue;
+    result.add(line);
+    if (result.length >= 4000) break;
+  }
+  result.sort();
+  return result;
 }

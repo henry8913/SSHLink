@@ -92,6 +92,8 @@ class TerminalSession extends ChangeNotifier {
   String _recentOutput = '';
   bool _sensitiveInput = false;
   bool _escaping = false;
+  bool _disposed = false;
+  final List<String> remoteCommands = [];
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -236,6 +238,7 @@ class TerminalSession extends ChangeNotifier {
       }
 
       _writeEnvironmentAndStartup(tmux: tmux);
+      unawaited(_loadRemoteCommands(client));
       if (tmux.note != null && !_tmuxNoteShown) {
         _tmuxNoteShown = true;
         terminal.write('\r\n\x1b[38;5;244m[SSHLink] ${tmux.note}\x1b[0m\r\n');
@@ -255,6 +258,24 @@ class TerminalSession extends ChangeNotifier {
           }
         });
       }
+    }
+  }
+
+  Future<void> _loadRemoteCommands(SSHClient client) async {
+    if (isDemo) return;
+    try {
+      final output = await client.run(
+        "if command -v bash >/dev/null 2>&1; then bash -lc 'compgen -c' 2>/dev/null; "
+        "else (IFS=:; for d in \$PATH; do ls \"\$d\" 2>/dev/null; done); fi",
+      ).timeout(const Duration(seconds: 15));
+      final commands = parseRemoteCommands(utf8.decode(output, allowMalformed: true));
+      if (commands.isEmpty || _disposed) return;
+      remoteCommands
+        ..clear()
+        ..addAll(commands);
+      _notify();
+    } catch (_) {
+      // Shell completion data is optional.
     }
   }
 
@@ -838,6 +859,7 @@ class TerminalSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _closingIntentionally = true;
     _stdoutSub?.cancel();
     _stderrSub?.cancel();

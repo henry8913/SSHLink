@@ -25,6 +25,7 @@ Android, macOS, Windows e Linux.
 - Suggerimenti di comandi da cronologia, snippet, libreria e dizionario mentre si scrive
 - Allegati da fotocamera, foto o documenti con i picker nativi
 - Menu di sistema iOS Copy/Paste/Select All sulla selezione del terminale
+- Cinque font da programmazione, import di font esterni e tema terminale completamente personalizzabile con import/export
 - Demo sandbox utilizzabile senza un server
 
 ## Download

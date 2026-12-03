@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/theme/terminal_themes.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
+import '../../core/fonts/font_catalog.dart';
 import '../../data/app_state.dart';
 import '../../data/models/app_settings.dart';
+import 'custom_theme_screen.dart';
+import 'font_picker_sheet.dart';
 
 const _extraKeys = <String>[
   'delete',
@@ -106,6 +108,71 @@ class TerminalSettingsScreen extends StatelessWidget {
                           onTap: () => app.setTerminalPalette(item.id),
                         ),
                       ),
+                    const SizedBox(height: 8),
+                    AppSelectRow<String>(
+                      title: 'Custom theme',
+                      subtitle: 'Choose every terminal colour, import or share a scheme',
+                      valueLabel: settings.terminalPaletteId == TerminalPalette.customId ? 'Active' : 'Edit',
+                      icon: Icons.palette_outlined,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const CustomThemeScreen()),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppCard(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Column(
+                        children: [
+                          AppSelectRow<String>(
+                            title: 'Terminal font',
+                            subtitle: 'Programming fonts bundled with SSHLink',
+                            valueLabel: fontLabelFor(settings.terminalFontId, settings.importedFonts),
+                            icon: Icons.font_download_outlined,
+                            onTap: () async {
+                              final id = await showTerminalFontPicker(
+                                context,
+                                selectedId: settings.terminalFontId,
+                                imported: settings.importedFonts,
+                                onDelete: (font) {
+                                  final remaining = settings.importedFonts.where((item) => item.id != font.id).toList();
+                                  app.updateSettings(settings.copyWith(
+                                    importedFonts: remaining,
+                                    terminalFontId: settings.terminalFontId == font.id ? 'jetbrains' : settings.terminalFontId,
+                                  ));
+                                },
+                              );
+                              if (id != null) {
+                                app.updateSettings(settings.copyWith(terminalFontId: id));
+                              }
+                            },
+                          ),
+                          AppSelectRow<String>(
+                            title: 'Import a font',
+                            subtitle: 'Load a .ttf or .otf file from Files',
+                            valueLabel: 'Import',
+                            icon: Icons.upload_file_rounded,
+                            onTap: () async {
+                              try {
+                                final font = await FontManager.importFromPicker();
+                                if (font == null || !context.mounted) return;
+                                await app.updateSettings(settings.copyWith(
+                                  importedFonts: [...settings.importedFonts, font],
+                                  terminalFontId: font.id,
+                                ));
+                                if (context.mounted) {
+                                  showToast(context, 'Font imported and selected', icon: Icons.check_circle_outline_rounded);
+                                }
+                              } catch (error) {
+                                if (context.mounted) {
+                                  showToast(context, 'Cannot import font: $error', icon: Icons.error_outline_rounded, error: true);
+                                }
+                              }
+                            },
+                            divider: false,
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     AppCard(
                       padding: const EdgeInsets.all(16),
@@ -136,7 +203,7 @@ class TerminalSettingsScreen extends StatelessWidget {
                             child: Text(
                               'deploy@prod-api-01:~\$ ls -la',
                               style: TextStyle(
-                                fontFamily: AppTheme.monoFamily,
+                                fontFamily: fontFamilyFor(settings.terminalFontId, settings.importedFonts),
                                 fontSize: settings.terminalFontSize,
                                 height: settings.terminalLineHeight,
                                 color: palette.theme.foreground,

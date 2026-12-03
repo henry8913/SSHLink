@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' hide CursorStyle;
 
+import '../../core/fonts/font_catalog.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -1051,7 +1052,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                               CursorStyle.bar => TerminalCursorType.verticalBar,
                             },
                             textStyle: TerminalStyle(
-                              fontFamily: AppTheme.monoFamily,
+                              fontFamily: fontFamilyFor(settings.terminalFontId, settings.importedFonts),
                               fontSize: session.fontSize,
                               height: settings.terminalLineHeight,
                             ),

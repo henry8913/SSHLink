@@ -30,6 +30,9 @@ All notable changes to SSHLink are documented here. The format follows
 - Allegati con fotocamera, libreria foto o documenti tramite i picker nativi, come nelle app di messaggistica
 - Suggerimenti ampliati con un dizionario dei comandi più comuni, oltre a cronologia, snippet e libreria
 - I suggerimenti leggono la riga di prompt reale dal buffer, quindi funzionano con tmux e dopo correzioni; restano completamente locali e non usano l'AI
+- Cinque font da programmazione inclusi e selezione del font del terminale, con import di .ttf/.otf esterni
+- Tema terminale Custom con tutti i colori modificabili, import/export JSON e condivisione dello schema
+- I suggerimenti includono i comandi disponibili sul server, letti da `compgen -c`, senza AI
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
 ### Changed

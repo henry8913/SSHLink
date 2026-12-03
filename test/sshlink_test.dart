@@ -10,6 +10,7 @@ import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/ssh/tmux_provisioner.dart';
 import 'package:sshlink/ssh/command_suggestions.dart';
+import 'package:sshlink/core/theme/custom_theme_codec.dart';
 import 'package:sshlink/core/theme/app_colors.dart';
 import 'package:sshlink/core/widgets/ui.dart';
 import 'package:sshlink/data/models/app_settings.dart';
@@ -129,6 +130,29 @@ Host *
     });
   });
 
+  group('custom theme codec', () {
+    test('reads hex colours and common scheme keys', () {
+      final colors = parseCustomThemeJson(
+        '{"background":"#101114","cursorColor":"#C9F45B","brightBlack":"#6A6C70"}',
+      );
+      expect(colors, isNotNull);
+      expect(colors!['background'], 0xFF101114);
+      expect(colors['cursor'], 0xFFC9F45B);
+      expect(colors['brightBlack'], 0xFF6A6C70);
+      expect(parseCustomThemeJson('not json'), isNull);
+    });
+
+    test('round trips opaque and translucent colours', () {
+      final encoded = encodeCustomThemeJson({
+        'background': 0xFF101114,
+        'selection': 0x55C9F45B,
+      });
+      final parsed = parseCustomThemeJson(encoded)!;
+      expect(parsed['background'], 0xFF101114);
+      expect(parsed['selection'], 0x55C9F45B);
+    });
+  });
+
   group('command suggestions', () {
     const pool = [
       CommandSuggestion(command: 'docker ps'),
@@ -157,6 +181,12 @@ Host *
       expect(commandFromPromptLine('PS C:\\Users\\me> Get-Process'), 'Get-Process');
       expect(commandFromPromptLine(''), '');
       expect(commandFromPromptLine(r'echo $HOME'), r'echo $HOME');
+    });
+
+    test('reads shell command names and keeps them clean', () {
+      final commands = parseRemoteCommands('sudo\nls\ndocker compose\n\nbad command!\nsudo\n');
+      expect(commands, ['ls', 'sudo']);
+      expect(parseRemoteCommands(''), isEmpty);
     });
 
     test('needs at least two characters and removes duplicates', () {
