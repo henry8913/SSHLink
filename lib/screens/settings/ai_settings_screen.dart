@@ -127,6 +127,16 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                             value: _enabled,
                             onChanged: (value) => setState(() => _enabled = value),
                             icon: Icons.auto_awesome_rounded,
+                          ),
+                          AppSwitchRow(
+                            title: 'Quick AI bar',
+                            subtitle: 'Show the AI prompt above the keyboard',
+                            value: context.watch<AppState>().settings.aiQuickBar,
+                            onChanged: (value) {
+                              final app = context.read<AppState>();
+                              app.updateSettings(app.settings.copyWith(aiQuickBar: value));
+                            },
+                            icon: Icons.auto_fix_high_rounded,
                             divider: false,
                           ),
                           const SizedBox(height: 14),

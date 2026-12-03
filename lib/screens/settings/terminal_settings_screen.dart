@@ -9,6 +9,7 @@ import '../../core/widgets/ui.dart';
 import '../../core/fonts/font_catalog.dart';
 import '../../data/app_state.dart';
 import '../../data/models/app_settings.dart';
+import '../../ssh/session_manager.dart';
 import 'custom_theme_screen.dart';
 import 'font_picker_sheet.dart';
 
@@ -77,6 +78,17 @@ const _keyLabels = <String, String>{
 class TerminalSettingsScreen extends StatelessWidget {
   const TerminalSettingsScreen({super.key});
 
+  Future<void> _selectPalette(BuildContext context, String id) async {
+    final app = context.read<AppState>();
+    await app.setTerminalPalette(id);
+    if (!context.mounted) return;
+    for (final session in context.read<SessionManager>().sessions) {
+      if (session.host.terminalPaletteId == null) {
+        session.updateAppearance(palette: id);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -105,7 +117,7 @@ class TerminalSettingsScreen extends StatelessWidget {
                         child: _PaletteRow(
                           palette: item,
                           selected: settings.terminalPaletteId == item.id,
-                          onTap: () => app.setTerminalPalette(item.id),
+                          onTap: () => _selectPalette(context, item.id),
                         ),
                       ),
                     const SizedBox(height: 8),

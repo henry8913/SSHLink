@@ -14,6 +14,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/sheets.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
+import '../../ssh/session_manager.dart';
 
 class CustomThemeScreen extends StatelessWidget {
   const CustomThemeScreen({super.key});
@@ -88,6 +89,32 @@ class CustomThemeScreen extends StatelessWidget {
       }
     }
 
+    Future<void> applyTheme() async {
+      await app.updateSettings(settings.copyWith(terminalPaletteId: TerminalPalette.customId));
+      if (!context.mounted) return;
+      for (final session in context.read<SessionManager>().sessions) {
+        if (session.host.terminalPaletteId == null) {
+          session.updateAppearance(palette: TerminalPalette.customId);
+        }
+      }
+      if (context.mounted) {
+        showToast(context, 'Custom theme applied to open terminals', icon: Icons.check_circle_outline_rounded);
+      }
+    }
+
+    Future<void> resetTheme() async {
+      await app.updateSettings(settings.copyWith(
+        customTerminalColors: const {},
+        terminalPaletteId: 'graphite',
+      ));
+      if (!context.mounted) return;
+      for (final session in context.read<SessionManager>().sessions) {
+        if (session.host.terminalPaletteId == null) {
+          session.updateAppearance(palette: 'graphite');
+        }
+      }
+    }
+
     Future<void> shareTheme() async {
       final box = context.findRenderObject() as RenderBox?;
       await SharePlus.instance.share(ShareParams(
@@ -111,7 +138,7 @@ class CustomThemeScreen extends StatelessWidget {
                 child: ListView(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: palette.theme.background,
                         borderRadius: BorderRadius.circular(16),
@@ -120,11 +147,52 @@ class CustomThemeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            r'deploy@prod-api-01:~$ ls -la',
-                            style: TextStyle(fontFamily: fontFamily, fontSize: 13, color: palette.theme.foreground),
+                          Text.rich(
+                            TextSpan(
+                              style: TextStyle(fontFamily: fontFamily, fontSize: 12.5, height: 1.45),
+                              children: [
+                                TextSpan(text: 'pi@raspberrypi', style: TextStyle(color: palette.theme.green)),
+                                TextSpan(text: ':', style: TextStyle(color: palette.theme.foreground)),
+                                TextSpan(text: '~', style: TextStyle(color: palette.theme.blue)),
+                                TextSpan(text: r'$ ', style: TextStyle(color: palette.theme.yellow)),
+                                TextSpan(text: 'ls -la', style: TextStyle(color: palette.theme.foreground)),
+                                TextSpan(text: '▌', style: TextStyle(color: palette.theme.cursor)),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 8),
+                          Text(
+                            'drwxr-xr-x  4 pi  pi   4096  .',
+                            style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.brightBlack),
+                          ),
+                          Text(
+                            '-rw-r--r--  1 pi  pi    812  notes.txt',
+                            style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.foreground),
+                          ),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                color: palette.theme.selection,
+                                child: Text(
+                                  'selected text',
+                                  style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.foreground),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            'bash: warning: disk almost full',
+                            style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.yellow),
+                          ),
+                          Text(
+                            'error: permission denied',
+                            style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.red),
+                          ),
+                          Text(
+                            'done.',
+                            style: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.5, color: palette.theme.green),
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
@@ -142,6 +210,12 @@ class CustomThemeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    PrimaryButton(
+                      label: 'Use this theme',
+                      icon: Icons.check_rounded,
+                      onPressed: applyTheme,
                     ),
                     const SizedBox(height: 20),
                     const SectionLabel('Interface'),
@@ -195,9 +269,17 @@ class CustomThemeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     TextButton.icon(
-                      onPressed: () => app.updateSettings(settings.copyWith(customTerminalColors: const {})),
+                      onPressed: resetTheme,
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text('Reset custom colours'),
+                      label: const Text('Reset to Graphite'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'You can switch back to any preset theme at any time in Terminal settings.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, color: c.tertiaryText),
+                      ),
                     ),
                   ],
                 ),

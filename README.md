@@ -45,7 +45,7 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **tmux manager** — elenco, attach, nuova sessione e kill delle sessioni remote
 - **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
 - **Selezione e copia** — tieni premuto sul terminale per selezionare, con barra Copy/Paste/Select All/AI e maniglie blu
-- **AI sopra la tastiera** — campo rapido “Ask AI to generate a command”, con Paste e AI, senza esecuzione automatica
+- **AI sopra la tastiera** — campo rapido “Ask AI to generate a command”, con Paste e AI, attivabile/disattivabile dalle impostazioni e senza esecuzione automatica
 - **Allegati dal telefono** — fotocamera, libreria foto o documenti, con i picker nativi di iOS e Android
 
 ## Su desktop
@@ -84,7 +84,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 **Aspetto**
 - cinque font monospaziata inclusi, con anteprima e selezione globale
 - import di font esterni `.ttf`/`.otf` dal Files, caricati a runtime e salvati nell'app
-- tema terminale Custom: sfondo, testo, cursore, selezione e 16 colori ANSI
+- tema terminale Custom: sfondo, testo, cursore, selezione e 16 colori ANSI, con anteprima live e ritorno ai temi predefiniti
 - import/export di schemi colore in JSON, compatibile con i nomi dei temi Windows Terminal
 
 **Selezione e suggerimenti**
