@@ -1024,10 +1024,23 @@ class TerminalSession extends ChangeNotifier {
 
   void _startDemo() {
     terminal.write('\x1b[2J\x1b[H');
-    terminal.write('\x1b[38;5;191m●\x1b[0m  \x1b[1mSSHLink demo\x1b[0m\r\n');
-    terminal.write('   A safe Linux sandbox. No server required.\r\n\r\n');
-    terminal.write('   Try: \x1b[38;5;113mneofetch\x1b[0m · \x1b[38;5;113mls -la\x1b[0m · \x1b[38;5;113mcd Documents\x1b[0m · \x1b[38;5;113mtop\x1b[0m · \x1b[38;5;113msudo apt update\x1b[0m\r\n');
-    terminal.write('   Or type \x1b[38;5;191mhelp\x1b[0m for all commands.\r\n\r\n');
+    terminal.write('\x1b[38;5;191m   .-"""-.\x1b[0m  \x1b[1mdemo@sshlink-demo\x1b[0m\r\n');
+    terminal.write('\x1b[38;5;191m  /  _ _  \\\x1b[0m  ----------------\r\n');
+    terminal.write('\x1b[38;5;191m |  (o|o)  |\x1b[0m  OS: SSHLink Demo Linux 1.0\r\n');
+    terminal.write('\x1b[38;5;191m |   \\___/  |\x1b[0m  Host: Raspberry Pi 4 (demo)\r\n');
+    terminal.write('\x1b[38;5;191m  \\_______/ \x1b[0m  Kernel: 6.8.0-sshlink\r\n');
+    terminal.write('                 Uptime: 1 minute\r\n');
+    terminal.write('                 Packages: 1767 (dpkg)\r\n');
+    terminal.write('                 Shell: bash 5.2\r\n');
+    terminal.write('                 Terminal: tmux 3.5a\r\n');
+    terminal.write('                 CPU: BCM2711 (4) @ 1.50 GHz\r\n');
+    terminal.write('                 Memory: 886 MiB / 3.71 GiB\r\n');
+    terminal.write('                 Disk: 13 GiB / 57 GiB (23%)\r\n');
+    terminal.write('                 Local IP: 192.168.1.42\r\n');
+    terminal.write('                 Locale: en_GB.UTF-8\r\n\r\n');
+    terminal.write('\x1b[40m  \x1b[41m  \x1b[42m  \x1b[43m  \x1b[44m  \x1b[45m  \x1b[46m  \x1b[47m  \x1b[0m\r\n\r\n');
+    terminal.write('\x1b[38;5;245mThis is a local sandbox. No server required.\x1b[0m\r\n');
+    terminal.write('\x1b[38;5;245mType \x1b[38;5;191mhelp\x1b[38;5;245m or try neofetch, ls -la, cd Documents, top.\x1b[0m\r\n\r\n');
     _demoPrompt();
   }
 
@@ -1103,36 +1116,49 @@ class TerminalSession extends ChangeNotifier {
       case 'help':
         _demoPrint('''
 SSHLink demo shell
-help        this list
-neofetch    system info
-fastfetch   system info
-ls [-la]    list files
-cd <dir>    change dir
-pwd         current dir
-tree        directory tree
-cat <file>  show file
-mkdir/touch create
-rm          delete
-whoami      user
-hostname    machine
-date        date
-uptime      uptime
-uname -a    kernel
-df -h       disk
-free -h     memory
-ps / top    processes
-ip addr     network
-ping        ping test
-curl        HTTP test
-docker      containers
-git         repository
-systemctl   services
-tmux        sessions
-apt         packages
-sudo <cmd>  run as root
-history     commands
-clear       clear
-exit        close
+------------------
+help
+  this list
+neofetch / fastfetch
+  system info
+ls [-la]
+  list files
+cd <dir>
+  change dir
+pwd
+  current dir
+tree
+  directory tree
+cat <file>
+  show file
+mkdir / touch
+  create
+rm
+  delete
+whoami / hostname
+  identity
+date / uptime
+  time
+uname -a
+  kernel
+df -h / free -h
+  disk / memory
+ps / top
+  processes
+ip addr / ping
+  network
+curl / docker / git
+  tools
+systemctl / tmux
+  services / sessions
+apt
+  packages
+sudo <cmd>
+  run as root
+history / clear
+  history / screen
+exit
+  close the demo
 ''');
       case 'neofetch':
         _demoNeofetch(fast: false);

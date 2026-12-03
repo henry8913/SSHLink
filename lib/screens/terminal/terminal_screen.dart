@@ -105,10 +105,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   bool _shouldPageScroll(Terminal terminal) {
-    // Full-screen TUIs own the screen: page them even when touch/mouse events
-    // are not exposed as mouse capture. A normal shell keeps local scrollback.
-    if (terminal.isUsingAltBuffer) return true;
-    return terminal.buffer.scrollBack == 0;
+    // Only full-screen TUIs own the screen. A normal shell must keep local
+    // scrollback: translating a drag into PgUp/PgDn there recalls history
+    // instead of scrolling, which is what made the buffer impossible to read.
+    return terminal.isUsingAltBuffer;
   }
 
   void _onTuiPointerDown(PointerDownEvent event) {
