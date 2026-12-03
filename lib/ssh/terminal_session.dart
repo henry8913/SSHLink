@@ -331,25 +331,6 @@ class TerminalSession extends ChangeNotifier {
     await client.run('$tmux kill-session -t ${_quoteShell(name)} 2>/dev/null || true');
   }
 
-  bool get hasTmuxSession => _tmuxCommand != null;
-
-  /// Scrolls the tmux pane history without relying on mouse mode. This is the
-  /// reliable path on a phone: tmux copy-mode owns the scrollback, so local
-  /// xterm scrolling has nothing to show while tmux is in the alternate screen.
-  Future<void> tmuxScroll({required bool down}) async {
-    final client = _client;
-    final tmux = _tmuxCommand;
-    if (client == null || tmux == null) return;
-    final command = down
-        ? '$tmux send-keys -t sshlink -X page-down 2>/dev/null || true'
-        : '$tmux copy-mode -u -t sshlink 2>/dev/null || $tmux send-keys -t sshlink -X page-up 2>/dev/null || true';
-    try {
-      await client.run(command).timeout(const Duration(seconds: 3));
-    } catch (_) {
-      // Best effort: scrolling must never break the session.
-    }
-  }
-
   static String _quoteShell(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   Future<void> _loadRemoteCommands(SSHClient client) async {
@@ -422,7 +403,16 @@ class TerminalSession extends ChangeNotifier {
       commands.addAll(startup.split('\n').where((line) => line.trim().isNotEmpty));
     }
     if (settings.persistWithTmux && tmux.command != null) {
-      commands.add('exec ${tmux.command} new -A -s sshlink');
+      final t = tmux.command;
+      // Keep tmux off the alternate screen so the local terminal keeps the
+      // scrollback. Without this, a phone cannot scroll the tmux session and
+      // has to rely on copy-mode, which captures typing and feels broken.
+      commands.add(
+        "if $t start-server 2>/dev/null; then "
+        "if ! $t show -gv terminal-overrides 2>/dev/null | grep -q 'smcup@'; then "
+        "$t set -ga terminal-overrides ',*:smcup@:rmcup@' 2>/dev/null; fi; fi; "
+        "exec $t new -A -s sshlink",
+      );
     }
     if (commands.isEmpty) return;
     Future<void>.delayed(const Duration(milliseconds: 450), () {

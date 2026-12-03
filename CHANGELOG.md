@@ -51,7 +51,8 @@ All notable changes to SSHLink are documented here. The format follows
 - Demo sandbox più completa: filesystem realistico (Desktop, Documents, Downloads, GitHub…), cd/ls -la/tree/cat/mkdir/touch/rm, neofetch e fastfetch, top/ps, rete, Docker, git, systemd, apt, sudo e tmux; all'avvio mostra le caratteristiche della macchina come fastfetch, l'help è in colonna singola e ls elenca un file per riga con colori da terminale
 - Lo scroll del terminale non viene più convertito in PgUp/PgDn su una shell normale: si scorre davvero lo storico locale; i tasti pagina restano solo per le TUI a schermo intero
 - Modalità History nel key bar: swipe up/down per richiamare i comandi precedenti senza perdere lo scroll normale
-- Lo scroll nelle sessioni tmux usa tmux copy-mode (page-up/page-down) invece di PgUp/PgDn, così scorre davvero la cronologia del terminale
+- tmux viene avviato senza alternate screen (`terminal-overrides`), così lo scroll usa lo scrollback locale come nella demo e non serve la copy-mode che cattura la tastiera
+- L'help e gli output multiriga della demo usano CRLF, quindi restano incolonnati a sinistra
 - Output demo: ogni riga viene normalizzata in CRLF, quindi help e riepiloghi restano incolonnati a sinistra
 - La barra AI genera inline, ha il tasto per inserire e quello per salvare come snippet con i campi precompilati; niente più pulsante Paste ridondante
 - Ambito del tema selezionabile: tutti gli host, solo default o host scelti; le sessioni aperte si aggiornano subito

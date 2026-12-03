@@ -175,10 +175,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
   /// scroll their own history. Less/htop without mouse support still get the
   /// old PageUp/PageDown fallback.
   void _sendTuiScroll(bool down, Offset position) {
-    if (_session.hasTmuxSession) {
-      unawaited(_session.tmuxScroll(down: down));
-      return;
-    }
     final view = _terminalViewKey.currentState;
     final render = view?.renderTerminal;
     final handled = render?.mouseEvent(
