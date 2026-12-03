@@ -4,44 +4,11 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:path_provider/path_provider.dart';
 
-class RemoteEntry {
-  const RemoteEntry({
-    required this.name,
-    required this.path,
-    required this.isDirectory,
-    required this.isSymlink,
-    required this.size,
-    required this.modifiedAt,
-    required this.mode,
-  });
+import 'remote_file_system.dart';
 
-  final String name;
-  final String path;
-  final bool isDirectory;
-  final bool isSymlink;
-  final int size;
-  final DateTime? modifiedAt;
-  final String mode;
+export 'remote_file_system.dart';
 
-  String get sizeLabel {
-    if (isDirectory) return '—';
-    return formatBytes(size);
-  }
-
-  static String formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    const units = ['KB', 'MB', 'GB', 'TB'];
-    var value = bytes / 1024;
-    var unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
-      unit++;
-    }
-    return '${value.toStringAsFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2)} ${units[unit]}';
-  }
-}
-
-class SftpService {
+class SftpService implements RemoteFileSystem {
   SftpService(this.client);
 
   final SSHClient client;
@@ -56,6 +23,7 @@ class SftpService {
     return created;
   }
 
+  @override
   Future<String> home() async {
     if (_home != null) return _home!;
     try {
@@ -68,6 +36,7 @@ class SftpService {
     return _home!;
   }
 
+  @override
   Future<List<RemoteEntry>> list(String path) async {
     final sftp = await _ensure();
     final names = await sftp.listdir(path);
@@ -96,26 +65,31 @@ class SftpService {
     return entries;
   }
 
+  @override
   Future<void> mkdir(String path) async {
     final sftp = await _ensure();
     await sftp.mkdir(path);
   }
 
+  @override
   Future<void> deleteFile(String path) async {
     final sftp = await _ensure();
     await sftp.remove(path);
   }
 
+  @override
   Future<void> deleteDirectory(String path) async {
     final sftp = await _ensure();
     await sftp.rmdir(path);
   }
 
+  @override
   Future<void> rename(String from, String to) async {
     final sftp = await _ensure();
     await sftp.rename(from, to);
   }
 
+  @override
   Future<Uint8List> readBytes(String path, {int maxBytes = 512 * 1024}) async {
     final sftp = await _ensure();
     final file = await sftp.open(path, mode: SftpFileOpenMode.read);
@@ -126,11 +100,13 @@ class SftpService {
     }
   }
 
+  @override
   Future<String> readText(String path, {int maxBytes = 512 * 1024}) async {
     final bytes = await readBytes(path, maxBytes: maxBytes);
     return String.fromCharCodes(bytes.where((b) => b != 0));
   }
 
+  @override
   Future<File> downloadToCache(String remotePath, String name, {void Function(int received)? onProgress}) async {
     final dir = await getTemporaryDirectory();
     final target = File('${dir.path}/${DateTime.now().millisecondsSinceEpoch}_$name');
@@ -145,6 +121,7 @@ class SftpService {
     return target;
   }
 
+  @override
   Future<void> uploadFile(String localPath, String remotePath, {void Function(int sent)? onProgress}) async {
     final sftp = await _ensure();
     final file = File(localPath);
@@ -166,6 +143,7 @@ class SftpService {
     }
   }
 
+  @override
   Future<void> createTextFile(String remotePath, String content) async {
     final sftp = await _ensure();
     final file = await sftp.open(
@@ -179,6 +157,7 @@ class SftpService {
     }
   }
 
+  @override
   Future<void> close() async {
     try {
       await _sftp?.close();

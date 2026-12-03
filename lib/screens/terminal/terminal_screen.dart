@@ -23,7 +23,7 @@ import '../../core/widgets/ui.dart';
 import '../../data/app_state.dart';
 import '../../data/models/app_settings.dart';
 import '../../ssh/session_manager.dart';
-import '../../ssh/sftp_service.dart';
+import '../../ssh/remote_file_system.dart';
 import '../../ssh/terminal_session.dart';
 import '../forwards/forwards_screen.dart';
 import '../hosts/connection_info_sheet.dart';
@@ -686,6 +686,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.data_object_rounded,
           onTap: () => showQuickCommands(context, session),
         ),
+        if (!session.isDemoSession)
+          ActionSheetItem(
+            label: 'New window',
+            subtitle: 'Another terminal on the same host',
+            icon: Icons.open_in_new_rounded,
+            onTap: () async {
+              final newSession = await manager.openHost(session.host, forceNew: true);
+              if (!mounted) return;
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => TerminalScreen(session: newSession)),
+              );
+            },
+          ),
         ActionSheetItem(
           label: 'Settings',
           subtitle: 'Themes, fonts, AI, security and data',
@@ -707,9 +720,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
             icon: Icons.layers_outlined,
             onTap: () => _setupPersistentSession(session),
           ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: 'tmux sessions',
+        ActionSheetItem(
+          label: 'tmux sessions',
             subtitle: 'Pro · switch, attach or kill remote sessions',
             icon: Icons.layers_outlined,
             onTap: () async {
@@ -729,12 +741,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
           icon: Icons.help_outline_rounded,
           onTap: () => _showTerminalTips(),
         ),
-        if (!session.isDemoSession)
-          ActionSheetItem(
-            label: 'Browse files (SFTP)',
-            icon: Icons.folder_open_rounded,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
-          ),
+        ActionSheetItem(
+          label: 'Browse files (SFTP)',
+          subtitle: session.isDemoSession ? 'Explore the simulated Linux filesystem' : null,
+          icon: Icons.folder_open_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
+        ),
         if (!session.isDemoSession)
           ActionSheetItem(
             label: 'Port forwarding',
@@ -926,16 +938,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   Future<void> _attachFile() async {
     final session = _session;
-    if (session.isDemoSession) {
-      showToast(context, 'Attach is available on a real SSH session', icon: Icons.info_outline_rounded, error: true);
-      return;
-    }
     final source = await showAttachSourceSheet(context);
     if (source == null || !mounted) return;
     final attachments = await _pickAttachments(source);
     if (attachments.isEmpty || !mounted) return;
 
-    SftpService sftp;
+    RemoteFileSystem sftp;
     try {
       sftp = await session.openSftp();
     } catch (error) {
@@ -954,7 +962,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
           localPath = temp.path;
         }
         if (localPath == null) continue;
-        final remotePath = '/tmp/sshlink_${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+        final remotePath = session.isDemoSession
+            ? '/home/demo/Downloads/${file.name}'
+            : '/tmp/sshlink_${DateTime.now().millisecondsSinceEpoch}_${file.name}';
         await sftp.uploadFile(localPath, remotePath);
         inserted.add("'$remotePath'");
       } catch (error) {
@@ -1060,9 +1070,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                     _TerminalHeader(
                       session: session,
                       onBack: () => Navigator.of(context).maybePop(),
-                      onSftp: session.isDemoSession
-                          ? null
-                          : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
+                      onSftp: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SftpScreen(session: session))),
                       onClipboard: _pasteClipboard,
                       onClipboardMenu: _showClipboard,
                       onTools: () => showSessionTools(context, session),

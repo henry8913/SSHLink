@@ -44,10 +44,10 @@ class SessionManager extends ChangeNotifier {
   Future<void> _persistTabs() async {
     final ids = <String>[];
     for (final session in _sessions) {
-      if (!session.isDemoSession && !ids.contains(session.host.id)) ids.add(session.host.id);
+      if (!ids.contains(session.host.id)) ids.add(session.host.id);
     }
     final active = byId(_activeId);
-    final activeHost = active != null && !active.isDemoSession ? active.host.id : null;
+    final activeHost = active?.host.id;
     await state.setOpenSessionState(ids, activeHost);
   }
 
@@ -62,6 +62,10 @@ class SessionManager extends ChangeNotifier {
     final ids = state.openHostIds;
     if (ids.isEmpty) return null;
     for (final id in ids) {
+      if (id == 'demo') {
+        openDemo();
+        continue;
+      }
       final host = state.hostById(id);
       if (host != null) await openHost(host);
     }
@@ -89,8 +93,8 @@ class SessionManager extends ChangeNotifier {
     }
   }
 
-  Future<TerminalSession> openHost(Host host, {bool demo = false, bool reuseConnected = true}) async {
-    if (reuseConnected && !demo) {
+  Future<TerminalSession> openHost(Host host, {bool demo = false, bool reuseConnected = true, bool forceNew = false}) async {
+    if (!forceNew && reuseConnected && !demo) {
       final existing = sessionForHost(host.id);
       if (existing != null) {
         _activeId = existing.id;
@@ -116,6 +120,21 @@ class SessionManager extends ChangeNotifier {
   }
 
   TerminalSession openDemo() {
+    TerminalSession? existing;
+    for (final session in List<TerminalSession>.from(_sessions)) {
+      if (!session.isDemoSession) continue;
+      if (existing == null && session.isConnected) {
+        existing = session;
+      } else {
+        _sessions.remove(session);
+        session.dispose();
+      }
+    }
+    if (existing != null) {
+      _activeId = existing.id;
+      notifyListeners();
+      return existing;
+    }
     final demoHost = Host(
       id: 'demo',
       label: 'Demo sandbox',

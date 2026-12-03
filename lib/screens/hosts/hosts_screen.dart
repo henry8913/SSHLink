@@ -66,9 +66,9 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
-  Future<void> _openHost(Host host) async {
+  Future<void> _openHost(Host host, {bool newWindow = false}) async {
     final manager = context.read<SessionManager>();
-    final session = await manager.openHost(host);
+    final session = await manager.openHost(host, forceNew: newWindow);
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => TerminalScreen(session: session)),
@@ -167,6 +167,12 @@ class _HostsScreenState extends State<HostsScreen> {
           subtitle: 'Open an SSH terminal',
           icon: Icons.play_arrow_rounded,
           onTap: () => _openHost(host),
+        ),
+        ActionSheetItem(
+          label: 'New window',
+          subtitle: 'Open another terminal on the same host',
+          icon: Icons.open_in_new_rounded,
+          onTap: () => _openHost(host, newWindow: true),
         ),
         ActionSheetItem(
           label: 'Connection info',

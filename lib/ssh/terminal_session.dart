@@ -13,6 +13,7 @@ import '../data/models/host.dart';
 import '../data/store.dart';
 import 'forward_manager.dart';
 import 'device_info_service.dart';
+import 'demo_file_system.dart';
 import 'sftp_service.dart';
 import 'command_suggestions.dart';
 import 'terminal_privacy.dart';
@@ -96,7 +97,7 @@ class TerminalSession extends ChangeNotifier {
 
   SSHClient? _client;
   SSHSession? _shell;
-  SftpService? _sftp;
+  RemoteFileSystem? _sftp;
   ForwardManager? _forwards;
   StreamSubscription<String>? _stdoutSub;
   StreamSubscription<String>? _stderrSub;
@@ -109,6 +110,10 @@ class TerminalSession extends ChangeNotifier {
   bool _disposed = false;
   final List<String> remoteCommands = [];
   String? _tmuxCommand;
+  final List<TmuxSessionInfo> _demoTmuxSessions = [
+    TmuxSessionInfo(name: 'sshlink', windows: 2, attached: true, created: 1764700000),
+    TmuxSessionInfo(name: 'deploy', windows: 1, attached: false, created: 1764703600),
+  ];
   bool ctrlActive = false;
   bool altActive = false;
   bool shiftActive = false;
@@ -301,6 +306,7 @@ class TerminalSession extends ChangeNotifier {
   }
 
   Future<List<TmuxSessionInfo>> tmuxSessions() async {
+    if (isDemo) return List<TmuxSessionInfo>.from(_demoTmuxSessions);
     final client = _client;
     final tmux = _tmuxCommand;
     if (client == null || tmux == null) return const [];
@@ -311,6 +317,10 @@ class TerminalSession extends ChangeNotifier {
   }
 
   Future<void> attachTmuxSession(String name) async {
+    if (isDemo) {
+      _demoPrint('\x1b[38;5;245m[tmux] switched to $name\x1b[0m');
+      return;
+    }
     final tmux = _tmuxCommand;
     if (tmux == null) return;
     final quoted = _quoteShell(name);
@@ -318,6 +328,11 @@ class TerminalSession extends ChangeNotifier {
   }
 
   Future<void> newTmuxSession(String name) async {
+    if (isDemo) {
+      _demoTmuxSessions.add(TmuxSessionInfo(name: name, windows: 1, attached: false));
+      _demoPrint('\x1b[38;5;245m[tmux] created session $name\x1b[0m');
+      return;
+    }
     final tmux = _tmuxCommand;
     if (tmux == null) return;
     final quoted = _quoteShell(name);
@@ -325,6 +340,11 @@ class TerminalSession extends ChangeNotifier {
   }
 
   Future<void> killTmuxSession(String name) async {
+    if (isDemo) {
+      _demoTmuxSessions.removeWhere((session) => session.name == name);
+      _demoPrint('\x1b[38;5;245m[tmux] killed session $name\x1b[0m');
+      return;
+    }
     final client = _client;
     final tmux = _tmuxCommand;
     if (client == null || tmux == null) return;
@@ -861,8 +881,13 @@ class TerminalSession extends ChangeNotifier {
     }
   }
 
-  Future<SftpService> openSftp() async {
+  Future<RemoteFileSystem> openSftp() async {
     if (_sftp != null) return _sftp!;
+    if (isDemo) {
+      final demo = DemoFileSystem();
+      _sftp = demo;
+      return demo;
+    }
     final client = _client;
     if (client == null) throw StateError('Connect to the host before opening SFTP.');
     final service = SftpService(client);

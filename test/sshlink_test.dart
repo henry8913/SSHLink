@@ -8,6 +8,7 @@ import 'package:sshlink/core/theme/terminal_themes.dart';
 import 'package:sshlink/ai/command_generator.dart';
 import 'package:sshlink/ssh/ssh_config_parser.dart';
 import 'package:sshlink/ssh/ssh_config_export.dart';
+import 'package:sshlink/ssh/demo_file_system.dart';
 import 'package:sshlink/ssh/terminal_privacy.dart';
 import 'package:sshlink/ssh/tmux_provisioner.dart';
 import 'package:sshlink/ssh/command_suggestions.dart';
@@ -142,6 +143,19 @@ Host *
       expect(parsed.first.port, 2222);
       expect(parsed.last.alias, 'Home');
       expect(parsed.last.port, 22);
+    });
+  });
+
+  group('demo sandbox', () {
+    test('filesystem supports browse, create and read', () async {
+      final fs = DemoFileSystem();
+      final home = await fs.list('/home/demo');
+      expect(home.any((entry) => entry.name == 'Documents'), isTrue);
+      expect(home.any((entry) => entry.name == 'README.md'), isTrue);
+      await fs.createTextFile('/home/demo/probe.txt', 'hello demo');
+      expect(await fs.readText('/home/demo/probe.txt'), 'hello demo');
+      final updated = await fs.list('/home/demo');
+      expect(updated.any((entry) => entry.name == 'probe.txt'), isTrue);
     });
   });
 

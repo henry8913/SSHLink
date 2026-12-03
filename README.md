@@ -113,7 +113,7 @@ attorno a una sidebar persistente con più spazio per il terminale.
 - cronologia comandi con ricerca e ri-esecuzione con un tocco
 - più sessioni in tab, ognuna con palette e dimensione del testo indipendenti
 - interfaccia responsive: tab bar flottante su telefono, sidebar su desktop
-- demo sandbox con shell Linux simulata (filesystem, neofetch/fastfetch, top, rete, Docker, git, systemd, apt, tmux) per provare l'app senza server
+- demo sandbox con shell Linux simulata (filesystem, neofetch/fastfetch, top, rete, Docker, git, systemd, apt, tmux), SFTP sul filesystem demo, allegati e tmux manager per provare l'app senza server
 
 ## Struttura del progetto
 

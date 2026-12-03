@@ -24,7 +24,7 @@ class SftpScreen extends StatefulWidget {
 }
 
 class _SftpScreenState extends State<SftpScreen> {
-  SftpService? _sftp;
+  RemoteFileSystem? _sftp;
   String? _path;
   List<RemoteEntry> _entries = const [];
   bool _loading = true;

@@ -702,6 +702,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('demo session is unique and restores as a tab', (tester) async {
+    final harness = await _createHarness();
+    addTearDown(harness.dispose);
+    final first = harness.sessions.openDemo();
+    final second = harness.sessions.openDemo();
+    expect(second.id, first.id);
+    expect(harness.sessions.sessions.where((session) => session.isDemoSession).length, 1);
+    harness.sessions.persistTabs();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(harness.state.openHostIds, contains('demo'));
+  });
+
   testWidgets('real sessions track the typed line for suggestions', (tester) async {
     final harness = await _createHarness();
     addTearDown(harness.dispose);
