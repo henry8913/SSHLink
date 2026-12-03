@@ -40,6 +40,8 @@ All notable changes to SSHLink are documented here. The format follows
 - Le richieste AI richiedono HTTPS fuori dalla rete locale; chiave Gemini in header
 - Struttura SSHLink Pro: abbonamento mensile/annuale con in_app_purchase, paywall, ripristino acquisti e toggle di debug
 - tmux session manager: elenco sessioni, attach, nuova sessione e kill (funzione Pro)
+- Barra AI rapida sopra la tastiera con Paste e AI, che prepara il comando senza eseguirlo
+- Menu di selezione ridisegnato in stile iOS con Copy, Paste, Select All e AI; overlay nativo disattivato per evitare blocchi
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
 
 ### Changed

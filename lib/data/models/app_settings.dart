@@ -87,6 +87,7 @@ class AppSettings {
     this.aiBaseUrl = 'https://api.openai.com/v1',
     this.aiModel = 'gpt-4o-mini',
     this.aiConsentAccepted = false,
+    this.aiQuickBar = true,
     this.proActive = false,
     this.proPlan = '',
     this.appLockEnabled = false,
@@ -128,6 +129,7 @@ class AppSettings {
   final String aiBaseUrl;
   final String aiModel;
   final bool aiConsentAccepted;
+  final bool aiQuickBar;
   final bool proActive;
   final String proPlan;
   final bool appLockEnabled;
@@ -169,6 +171,7 @@ class AppSettings {
     String? aiBaseUrl,
     String? aiModel,
     bool? aiConsentAccepted,
+    bool? aiQuickBar,
     bool? proActive,
     String? proPlan,
     bool? appLockEnabled,
@@ -210,6 +213,7 @@ class AppSettings {
       aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
       aiModel: aiModel ?? this.aiModel,
       aiConsentAccepted: aiConsentAccepted ?? this.aiConsentAccepted,
+      aiQuickBar: aiQuickBar ?? this.aiQuickBar,
       proActive: proActive ?? this.proActive,
       proPlan: proPlan ?? this.proPlan,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
@@ -253,6 +257,7 @@ class AppSettings {
         'aiBaseUrl': aiBaseUrl,
         'aiModel': aiModel,
         'aiConsentAccepted': aiConsentAccepted,
+        'aiQuickBar': aiQuickBar,
         'proActive': proActive,
         'proPlan': proPlan,
         'appLockEnabled': appLockEnabled,
@@ -325,6 +330,7 @@ class AppSettings {
       aiBaseUrl: asString(json['aiBaseUrl'], 'https://api.openai.com/v1'),
       aiModel: asString(json['aiModel'], 'gpt-4o-mini'),
       aiConsentAccepted: asBool(json['aiConsentAccepted']),
+      aiQuickBar: asBool(json['aiQuickBar'], true),
       proActive: asBool(json['proActive']),
       proPlan: asString(json['proPlan']),
       appLockEnabled: asBool(json['appLockEnabled']),

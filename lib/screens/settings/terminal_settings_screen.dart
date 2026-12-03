@@ -340,6 +340,13 @@ class TerminalSettingsScreen extends StatelessWidget {
                             value: settings.commandSuggestions,
                             onChanged: (value) => app.updateSettings(settings.copyWith(commandSuggestions: value)),
                             icon: Icons.auto_awesome_outlined,
+                          ),
+                          AppSwitchRow(
+                            title: 'Quick AI bar',
+                            subtitle: 'Show the AI prompt above the keyboard',
+                            value: settings.aiQuickBar,
+                            onChanged: (value) => app.updateSettings(settings.copyWith(aiQuickBar: value)),
+                            icon: Icons.auto_fix_high_rounded,
                             divider: false,
                           ),
                         ],

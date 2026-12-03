@@ -782,7 +782,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Copy'), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Select All'), findsOneWidget);
 
     await tester.tap(find.text('Copy'));
     await tester.pump(const Duration(milliseconds: 200));

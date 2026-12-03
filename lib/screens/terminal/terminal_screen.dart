@@ -34,6 +34,7 @@ import 'attach_sheet.dart';
 import 'extended_keys_sheet.dart';
 import 'quick_command_sheets.dart';
 import 'session_tools_sheet.dart';
+import 'terminal_ai_bar.dart';
 import 'terminal_key_bar.dart';
 import 'terminal_suggestion_bar.dart';
 import 'tmux_sessions_sheet.dart';
@@ -256,26 +257,23 @@ class _TerminalScreenState extends State<TerminalScreen> {
         right: 0,
         child: Center(
           child: Material(
-            color: const Color(0xF21C1C1E),
+            color: theme.background.withValues(alpha: 0.98),
             elevation: 12,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(16),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: theme.foreground.withValues(alpha: 0.14)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: Colors.white, onTap: _copySelection),
-                  _SelectionAction(icon: Icons.paste_rounded, label: 'Paste', foreground: Colors.white, onTap: _pasteClipboard),
-                  _SelectionAction(icon: Icons.select_all_rounded, label: 'All', foreground: Colors.white, onTap: _selectAllText),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 18, color: Colors.white.withValues(alpha: 0.75)),
-                    onPressed: () => _session.terminalController.clearSelection(),
-                  ),
+                  _SelectionAction(icon: Icons.copy_rounded, label: 'Copy', foreground: theme.foreground, onTap: _copySelection),
+                  _SelectionAction(icon: Icons.paste_rounded, label: 'Paste', foreground: theme.foreground, onTap: _pasteClipboard),
+                  _SelectionAction(icon: Icons.select_all_rounded, label: 'Select All', foreground: theme.foreground, onTap: _selectAllText),
+                  Container(width: 1, height: 30, color: theme.foreground.withValues(alpha: 0.12)),
+                  _SelectionAction(icon: Icons.auto_awesome_rounded, label: 'AI', foreground: theme.foreground, onTap: _askAiAboutSelection),
                 ],
               ),
             ),
@@ -328,6 +326,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
       buffer.createAnchorFromOffset(end),
       mode: SelectionMode.line,
     );
+  }
+
+  Future<void> _askAiAboutSelection() async {
+    final selection = _session.terminalController.selection;
+    final text = selection == null ? '' : _session.terminal.buffer.getText(selection).trim();
+    final prompt = text.isEmpty ? '' : 'Generate a shell command for: $text';
+    await showAiCommandSheet(
+      context,
+      _session,
+      initialPrompt: prompt,
+      autoGenerate: prompt.isNotEmpty,
+    );
+    if (mounted) _focusNode.requestFocus();
   }
 
   Future<void> _showNativeSelectionMenu() async {
@@ -1111,6 +1122,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   theme: theme,
                   onCompleted: () => _focusNode.requestFocus(),
                 ),
+              if (session.isConnected)
+                TerminalAiBar(
+                  session: session,
+                  theme: theme,
+                  onCompleted: () => _focusNode.requestFocus(),
+                ),
               if (session.isConnected && settings.showKeyBar && _keyBarVisible)
                 TerminalKeyBar(
                   theme: theme,
@@ -1176,18 +1193,18 @@ class _SelectionAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 17, color: foreground),
-            const SizedBox(width: 6),
+            Icon(icon, size: 20, color: foreground),
+            const SizedBox(height: 4),
             Text(
               label,
-              style: TextStyle(fontFamily: 'Manrope', fontSize: 12.5, fontWeight: FontWeight.w600, color: foreground),
+              style: TextStyle(fontFamily: 'Manrope', fontSize: 10.5, fontWeight: FontWeight.w600, color: foreground),
             ),
           ],
         ),

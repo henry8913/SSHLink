@@ -13,17 +13,32 @@ import '../../ssh/terminal_session.dart';
 import '../settings/ai_settings_screen.dart';
 import '../snippets/snippet_editor_screen.dart';
 
-Future<void> showAiCommandSheet(BuildContext context, TerminalSession session) {
+Future<void> showAiCommandSheet(
+  BuildContext context,
+  TerminalSession session, {
+  String? initialPrompt,
+  bool autoGenerate = false,
+}) {
   return showAppSheet<void>(
     context,
     expand: true,
-    builder: (_) => _AiCommandSheet(session: session),
+    builder: (_) => _AiCommandSheet(
+      session: session,
+      initialPrompt: initialPrompt,
+      autoGenerate: autoGenerate,
+    ),
   );
 }
 
 class _AiCommandSheet extends StatefulWidget {
-  const _AiCommandSheet({required this.session});
+  const _AiCommandSheet({
+    required this.session,
+    this.initialPrompt,
+    this.autoGenerate = false,
+  });
   final TerminalSession session;
+  final String? initialPrompt;
+  final bool autoGenerate;
 
   @override
   State<_AiCommandSheet> createState() => _AiCommandSheetState();
@@ -35,6 +50,20 @@ class _AiCommandSheetState extends State<_AiCommandSheet> {
   AiCommandResult? _result;
   String? _error;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialPrompt?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      _prompt.text = initial;
+      if (widget.autoGenerate) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _generate();
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {

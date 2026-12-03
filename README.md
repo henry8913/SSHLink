@@ -42,8 +42,10 @@ sono in preparazione; fino ad allora iOS si compila dai sorgenti con le istruzio
 - **Notifiche locali** — promemoria di sessione SSH attiva quando l’app va in background
 - **Ripresa delle sessioni** — al rientro o al riavvio le tab SSH vengono riaperte e riconnesse automaticamente, con la stessa shell e gli stessi processi
 - **SSHLink Pro** — abbonamento mensile opzionale per jump host, dashboard server, multi-exec, registrazione e tmux manager; il core resta gratuito e senza account
+- **tmux manager** — elenco, attach, nuova sessione e kill delle sessioni remote
 - **Suggerimenti comandi** — mentre scrivi, SSHLink propone completamenti da cronologia, snippet e libreria, come un editor
-- **Selezione nativa** — tieni premuto sul terminale per selezionare: su iOS compare il menu di sistema Copy/Paste/Select All, con maniglie trascinabili
+- **Selezione e copia** — tieni premuto sul terminale per selezionare, con barra Copy/Paste/Select All/AI e maniglie blu
+- **AI sopra la tastiera** — campo rapido “Ask AI to generate a command”, con Paste e AI, senza esecuzione automatica
 - **Allegati dal telefono** — fotocamera, libreria foto o documenti, con i picker nativi di iOS e Android
 
 ## Su desktop
