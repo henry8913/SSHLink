@@ -21,6 +21,7 @@ class ProPaywallScreen extends StatefulWidget {
 }
 
 class _ProPaywallScreenState extends State<ProPaywallScreen> {
+  static const _preview = bool.fromEnvironment('PRO_PREVIEW');
   bool _yearly = false;
 
   @override
@@ -166,7 +167,7 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                               style: TextStyle(fontFamily: 'Manrope', fontSize: 11, color: c.danger),
                             ),
                           ),
-                        if (kDebugMode) ...[
+                        if (kDebugMode || _preview) ...[
                           const SizedBox(height: 6),
                           TextButton.icon(
                             onPressed: () async {
@@ -174,7 +175,7 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                               if (context.mounted) showToast(context, 'Pro attivato in debug', icon: Icons.check_rounded);
                             },
                             icon: const Icon(Icons.build_outlined, size: 16),
-                            label: const Text('Attiva Pro (debug)'),
+                            label: Text(kDebugMode ? 'Attiva Pro (debug)' : 'Attiva Pro (anteprima)'),
                           ),
                         ],
                       ] else ...[
