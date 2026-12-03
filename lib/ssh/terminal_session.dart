@@ -411,7 +411,7 @@ class TerminalSession extends ChangeNotifier {
         "if $t start-server 2>/dev/null; then "
         "if ! $t show -gv terminal-overrides 2>/dev/null | grep -q 'smcup@'; then "
         "$t set -ga terminal-overrides ',*:smcup@:rmcup@' 2>/dev/null; fi; fi; "
-        "exec $t new -A -s sshlink",
+        "clear; exec $t new -A -s sshlink",
       );
     }
     if (commands.isEmpty) return;

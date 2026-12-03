@@ -49,7 +49,7 @@ class TerminalScreen extends StatefulWidget {
   State<TerminalScreen> createState() => _TerminalScreenState();
 }
 
-class _TerminalScreenState extends State<TerminalScreen> {
+class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObserver {
   late TerminalSession _session;
   final FocusNode _focusNode = FocusNode();
   final ScrollController _terminalScroll = ScrollController();
@@ -80,6 +80,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void initState() {
     super.initState();
     _session = widget.session;
+    WidgetsBinding.instance.addObserver(this);
     _session.onMetaChord = _handleMetaChord;
     _session.terminal.onPrivateOSC = _handlePrivateOsc;
     _session.terminalController.addListener(_onSelectionChanged);
@@ -93,7 +94,17 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Future<void>.delayed(const Duration(milliseconds: 350), () {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _selectionRefresh?.cancel();
     _longPressTimer?.cancel();
     _session.terminalController.removeListener(_onSelectionChanged);
@@ -114,6 +125,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   void _onTuiPointerDown(PointerDownEvent event) {
+    _focusNode.requestFocus();
     _tuiPointers++;
     _tuiDrag = 0;
     _historyDrag = 0;
@@ -1167,6 +1179,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   historyMode: _historyMode,
                   onToggleHistory: () {
                     setState(() => _historyMode = !_historyMode);
+                    _focusNode.requestFocus();
                     showToast(
                       context,
                       _historyMode
