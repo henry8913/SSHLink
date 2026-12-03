@@ -535,7 +535,7 @@ class _TerminalScreenState extends State<TerminalScreen> with WidgetsBindingObse
                 _TipRow(icon: Icons.alt_route_rounded, text: 'Port forwarding supports local, remote and SOCKS5 tunnels, with live counters.'),
                 SectionLabel('Privacy'),
                 _TipRow(icon: Icons.lock_rounded, text: 'Face ID, Touch ID or a PIN lock the app. The vault is encrypted on device; there is no account and no cloud.'),
-                _TipRow(icon: Icons.notifications_active_outlined, text: 'Session notifications remind you when a host is still open. Check the permission in Settings → Security.'),
+                _TipRow(icon: Icons.notifications_active_outlined, text: 'Session notifications remind you when a host is still open. The demo counts too: leave the app with Demo sandbox open and you get the same notification as a real host. Check the permission in Settings → Security.'),
               ],
             ),
           ),

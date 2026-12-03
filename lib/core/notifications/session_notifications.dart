@@ -94,7 +94,6 @@ class _SessionNotificationsState extends State<SessionNotifications> with Widget
     final hosts = context
         .read<SessionManager>()
         .sessions
-        .where((session) => !session.isDemoSession)
         .map((session) => session.host.displayName)
         .toList();
     if (hosts.isEmpty) return null;
