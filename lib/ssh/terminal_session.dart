@@ -1160,52 +1160,7 @@ class TerminalSession extends ChangeNotifier {
 
     switch (name) {
       case 'help':
-        _demoPrint('''
-SSHLink demo shell
-------------------
-help
-  this list
-neofetch / fastfetch
-  system info
-ls [-la]
-  list files
-cd <dir>
-  change dir
-pwd
-  current dir
-tree
-  directory tree
-cat <file>
-  show file
-mkdir / touch
-  create
-rm
-  delete
-whoami / hostname
-  identity
-date / uptime
-  time
-uname -a
-  kernel
-df -h / free -h
-  disk / memory
-ps / top
-  processes
-ip addr / ping
-  network
-curl / docker / git
-  tools
-systemctl / tmux
-  services / sessions
-apt
-  packages
-sudo <cmd>
-  run as root
-history / clear
-  history / screen
-exit
-  close the demo
-''');
+        _demoHelp();
       case 'neofetch':
         _demoNeofetch(fast: false);
       case 'fastfetch':
@@ -1400,6 +1355,52 @@ All packages are up to date.''');
           _demoPrint("\x1b[38;5;245msh: $name: command not found. Try 'help'.\x1b[0m");
         }
     }
+  }
+
+  void _demoHelp() {
+    const entries = <(String, String)>[
+      ('help', 'this list'),
+      ('neofetch / fastfetch', 'system info'),
+      ('ls [-la]', 'list files'),
+      ('cd <dir>', 'change dir'),
+      ('pwd', 'current dir'),
+      ('tree', 'directory tree'),
+      ('cat <file>', 'show file'),
+      ('mkdir / touch', 'create'),
+      ('rm', 'delete'),
+      ('whoami / hostname', 'identity'),
+      ('date / uptime', 'time'),
+      ('uname -a', 'kernel'),
+      ('df -h / free -h', 'disk / memory'),
+      ('ps / top', 'processes'),
+      ('ip addr / ping', 'network'),
+      ('curl / docker / git', 'tools'),
+      ('systemctl / tmux', 'services / sessions'),
+      ('apt', 'packages'),
+      ('sudo <cmd>', 'run as root'),
+      ('history / clear', 'history / screen'),
+      ('exit', 'close the demo'),
+    ];
+    final width = terminal.viewWidth <= 0 ? 80 : terminal.viewWidth;
+    final columns = width >= 64 ? 2 : 1;
+    final columnWidth = entries
+            .map((entry) => entry.$1.length + 2 + entry.$2.length)
+            .reduce((a, b) => a > b ? a : b) +
+        3;
+    final rows = (entries.length / columns).ceil();
+    final buffer = StringBuffer('SSHLink demo shell\n------------------\n');
+    for (var row = 0; row < rows; row++) {
+      final line = StringBuffer();
+      for (var col = 0; col < columns; col++) {
+        final index = col * rows + row;
+        if (index >= entries.length) break;
+        final (command, description) = entries[index];
+        final text = '$command  $description';
+        line.write(col == columns - 1 ? text : text.padRight(columnWidth));
+      }
+      buffer.writeln(line.toString().trimRight());
+    }
+    _demoPrint(buffer.toString());
   }
 
   void _demoList(List<String> args) {

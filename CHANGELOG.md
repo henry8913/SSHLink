@@ -57,6 +57,7 @@ All notable changes to SSHLink are documented here. The format follows
 - Demo sandbox visibile nella lista Hosts come una riga host, con lo stesso tap per aprire il terminale
 - Demo con SFTP sul filesystem simulato, allegati, tmux manager simulato, ripristino della tab e notifiche come un host reale
 - Voce “Persistent session (simulated)” nella demo: attiva il tmux simulato e conferma il ripristino della tab
+- Help della demo su due colonne nei terminali larghi e una colonna su telefono, come un help Linux
 - L'help e gli output multiriga della demo usano CRLF, quindi restano incolonnati a sinistra
 - Output demo: ogni riga viene normalizzata in CRLF, quindi help e riepiloghi restano incolonnati a sinistra
 - La barra AI genera inline, ha il tasto per inserire e quello per salvare come snippet con i campi precompilati; niente più pulsante Paste ridondante
