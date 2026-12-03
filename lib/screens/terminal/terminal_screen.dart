@@ -467,6 +467,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 SectionLabel('AI commands'),
                 _TipRow(icon: Icons.auto_awesome_rounded, text: 'Type what you need in the AI bar above the keyboard and tap AI. The command appears in the bar, not in a separate screen.'),
                 _TipRow(icon: Icons.keyboard_return_rounded, text: 'Tap the return icon to insert the generated command at the prompt. Nothing runs until you press Return.'),
+                _TipRow(icon: Icons.bookmark_add_outlined, text: 'Tap the bookmark to save the generated command as a snippet with the fields already filled in.'),
                 _TipRow(icon: Icons.tune_rounded, text: 'Disable the AI bar in Settings → Terminal → Assistance or Settings → AI commands. Bring your own API key; no terminal output is sent.'),
                 SectionLabel('Attachments'),
                 _TipRow(icon: Icons.attach_file_rounded, text: 'The paperclip opens Camera, Photos and Files. The uploaded path is inserted in the prompt, ready to use.'),

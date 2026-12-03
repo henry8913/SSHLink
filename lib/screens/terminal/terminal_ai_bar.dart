@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
@@ -7,7 +6,9 @@ import '../../ai/command_generator.dart';
 import '../../core/widgets/sheets.dart';
 import '../../data/app_state.dart';
 import '../../ssh/terminal_session.dart';
+import '../../data/models/snippet.dart';
 import '../settings/ai_settings_screen.dart';
+import '../snippets/snippet_editor_screen.dart';
 
 /// Compact AI prompt above the keyboard. It generates inline and only inserts
 /// the command into the prompt when the user taps the send button.
@@ -33,21 +34,13 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
   bool _busy = false;
   AiCommandResult? _result;
   String? _error;
+  String _lastPrompt = '';
 
   @override
   void dispose() {
     _controller.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text;
-    if (text == null || text.isEmpty) return;
-    _controller.text = text;
-    _controller.selection = TextSelection.collapsed(offset: text.length);
-    _focus.requestFocus();
   }
 
   Future<bool> _ensureConsent(AppState app) async {
@@ -74,6 +67,7 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
       return;
     }
     final prompt = _controller.text.trim();
+    _lastPrompt = prompt;
     if (prompt.isEmpty) {
       _focus.requestFocus();
       return;
@@ -103,6 +97,27 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
       if (mounted) setState(() => _error = '$error');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveSnippet() async {
+    final result = _result;
+    if (result == null) return;
+    final rawName = _lastPrompt.trim().isEmpty ? 'AI command' : _lastPrompt.trim();
+    final draft = Snippet(
+      id: '',
+      name: rawName.length > 60 ? rawName.substring(0, 60) : rawName,
+      command: _controller.text.trim().isEmpty ? result.command : _controller.text.trim(),
+      description: result.explanation,
+      tags: const ['ai', 'linux'],
+      createdAt: DateTime.now(),
+    );
+    final saved = await Navigator.of(context).push<Snippet>(
+      MaterialPageRoute(builder: (_) => SnippetEditorScreen(draft: draft)),
+    );
+    if (!mounted) return;
+    if (saved != null) {
+      showToast(context, 'Saved to snippets', icon: Icons.check_circle_outline_rounded);
     }
   }
 
@@ -206,17 +221,13 @@ class _TerminalAiBarState extends State<TerminalAiBar> {
               ),
             ),
           ),
-          if (enabled && !hasResult)
-            TextButton(
-              onPressed: _busy ? null : _paste,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(
-                'Paste',
-                style: TextStyle(fontFamily: 'Manrope', fontSize: 11.5, fontWeight: FontWeight.w600, color: foreground.withValues(alpha: 0.55)),
-              ),
+          if (hasResult)
+            IconButton(
+              tooltip: 'Save as snippet',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 34),
+              onPressed: _saveSnippet,
+              icon: Icon(Icons.bookmark_add_outlined, size: 18, color: foreground.withValues(alpha: 0.7)),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 6),

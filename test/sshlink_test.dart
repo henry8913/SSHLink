@@ -203,6 +203,7 @@ Host *
       expect(commandFromPromptLine('henry@MacBookPro ~ % sudo'), 'sudo');
       expect(commandFromPromptLine('root@host:/# apt update'), 'apt update');
       expect(commandFromPromptLine(r'user@host:~$ git status'), 'git status');
+      expect(commandFromPromptLine('demo@sshlink-demo:~\$ docker im'), 'docker im');
       expect(commandFromPromptLine('❯ docker ps'), 'docker ps');
       expect(commandFromPromptLine('PS C:\\Users\\me> Get-Process'), 'Get-Process');
       expect(commandFromPromptLine(''), '');

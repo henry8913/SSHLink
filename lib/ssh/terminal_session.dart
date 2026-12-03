@@ -132,9 +132,15 @@ class TerminalSession extends ChangeNotifier {
   String get currentInputLine {
     if (_sensitiveInput) return '';
     final buffer = terminal.buffer;
-    final row = buffer.height - buffer.viewHeight + buffer.cursorY;
-    if (row < 0 || row >= buffer.height) return '';
-    return commandFromPromptLine(buffer.lines[row].getText());
+    var end = buffer.absoluteCursorY.clamp(0, buffer.height - 1);
+    var start = end;
+    while (start > 0 && buffer.lines[start].isWrapped) {
+      start--;
+    }
+    final text = [
+      for (var row = start; row <= end; row++) buffer.lines[row].getText(),
+    ].join();
+    return commandFromPromptLine(text);
   }
   bool get isBusy => status == SessionStatus.connecting || status == SessionStatus.authenticating || status == SessionStatus.verifyingHost;
   bool get canReconnect => !isDemo && (status == SessionStatus.disconnected || status == SessionStatus.failed);
@@ -971,12 +977,21 @@ class TerminalSession extends ChangeNotifier {
   final bool _demoUnlocked = true;
 
   final Map<String, List<String>> _demoTree = {
-    '/home/demo': ['Documents', 'Projects', 'README.md', 'deploy.sh', 'notes.txt'],
+    '/': ['home', 'etc', 'usr', 'var'],
+    '/home': ['demo'],
+    '/home/demo': ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Public', 'Templates', 'Videos', 'GitHub', 'README.md', 'deploy.sh', 'notes.txt'],
+    '/home/demo/Desktop': ['welcome.txt'],
     '/home/demo/Documents': ['budget.md', 'todo.txt'],
-    '/home/demo/Projects': ['sshlink', 'api'],
-    '/home/demo/Projects/sshlink': ['README.md', 'pubspec.yaml', 'lib'],
-    '/home/demo/Projects/sshlink/lib': ['main.dart', 'terminal.dart', 'store.dart'],
-    '/home/demo/Projects/api': ['server.py', 'requirements.txt'],
+    '/home/demo/Downloads': ['sshlink.apk'],
+    '/home/demo/Music': ['playlist.m3u'],
+    '/home/demo/Pictures': ['wallpaper.png'],
+    '/home/demo/Public': ['share.txt'],
+    '/home/demo/Templates': ['empty.txt'],
+    '/home/demo/Videos': ['demo.mp4'],
+    '/home/demo/GitHub': ['sshlink', 'api'],
+    '/home/demo/GitHub/sshlink': ['README.md', 'pubspec.yaml', 'lib'],
+    '/home/demo/GitHub/sshlink/lib': ['main.dart', 'terminal.dart', 'store.dart'],
+    '/home/demo/GitHub/api': ['server.py', 'requirements.txt'],
   };
 
   final Map<String, String> _demoFiles = {
@@ -990,13 +1005,17 @@ class TerminalSession extends ChangeNotifier {
         '# Homelab budget\n\n- VPS ................ 5 EUR/month\n- Domain ............. 12 EUR/year\n- Coffee ............. too much',
     '/home/demo/Documents/todo.txt':
         '- Test the tmux manager\n- Try a custom theme\n- Import the ssh config\n- Enable Face ID',
-    '/home/demo/Projects/sshlink/README.md':
+    '/home/demo/GitHub/sshlink/README.md':
         '# SSHLink\n\nFlutter SSH client with local vault, SFTP, tunnels,\ntmux persistence, themes, fonts and AI commands.',
-    '/home/demo/Projects/sshlink/pubspec.yaml':
+    '/home/demo/GitHub/sshlink/pubspec.yaml':
         'name: sshlink\ndescription: A fast, private SSH client.\nversion: 1.0.0+1\n',
-    '/home/demo/Projects/api/server.py':
+    '/home/demo/GitHub/api/server.py':
         'from http.server import HTTPServer, SimpleHTTPRequestHandler\n\nHTTPServer(("0.0.0.0", 8080), SimpleHTTPRequestHandler).serve_forever()\n',
-    '/home/demo/Projects/api/requirements.txt': 'fastapi==0.115.0\nuvicorn==0.32.0\n',
+    '/home/demo/GitHub/api/requirements.txt': 'fastapi==0.115.0\nuvicorn==0.32.0\n',
+    '/home/demo/Desktop/welcome.txt':
+        'Welcome to the SSHLink demo.\nTry neofetch, ls -la, cd, cat, top and the AI bar.\nEverything here is simulated and local.',
+    '/home/demo/Public/share.txt': 'A shared note from the demo filesystem.\nNothing leaves the device.',
+    '/home/demo/Music/playlist.m3u': '#EXTM3U\nfocus.mp3\nrain.mp3\n',
     '/etc/os-release':
         'PRETTY_NAME="SSHLink Demo Linux 1.0"\nNAME="SSHLink Demo"\nVERSION_ID="1.0"\nID=sshlink\nHOME_URL="https://github.com/henry8913/SSHLink"\n',
   };
@@ -1007,7 +1026,7 @@ class TerminalSession extends ChangeNotifier {
     terminal.write('\x1b[2J\x1b[H');
     terminal.write('\x1b[38;5;191m●\x1b[0m  \x1b[1mSSHLink demo\x1b[0m\r\n');
     terminal.write('   A safe Linux sandbox. No server required.\r\n\r\n');
-    terminal.write('   Try: \x1b[38;5;113mneofetch\x1b[0m · \x1b[38;5;113mls -la\x1b[0m · \x1b[38;5;113mtop\x1b[0m · \x1b[38;5;113msudo apt update\x1b[0m · \x1b[38;5;113mtmux ls\x1b[0m\r\n');
+    terminal.write('   Try: \x1b[38;5;113mneofetch\x1b[0m · \x1b[38;5;113mls -la\x1b[0m · \x1b[38;5;113mcd Documents\x1b[0m · \x1b[38;5;113mtop\x1b[0m · \x1b[38;5;113msudo apt update\x1b[0m\r\n');
     terminal.write('   Or type \x1b[38;5;191mhelp\x1b[0m for all commands.\r\n\r\n');
     _demoPrompt();
   }
@@ -1053,13 +1072,13 @@ class TerminalSession extends ChangeNotifier {
 
   void _replaceDemoLine(String text) {
     final display = _demoCwd == '/home/demo' ? '~' : _demoCwd.replaceFirst('/home/demo', '~');
-    terminal.write('\r\x1b[2K\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m$display\x1b[0m \x1b[38;5;191m❯\x1b[0m $text');
+    terminal.write('\r\x1b[2K\x1b[38;5;113mdemo@sshlink-demo\x1b[0m:\x1b[38;5;39m$display\x1b[0m\$ $text');
     _demoBuffer = text;
   }
 
   void _demoPrompt() {
     final display = _demoCwd == '/home/demo' ? '~' : _demoCwd.replaceFirst('/home/demo', '~');
-    terminal.write('\x1b[38;5;113mdemo@sshlink\x1b[0m \x1b[38;5;245m$display\x1b[0m \x1b[38;5;191m❯\x1b[0m ');
+    terminal.write('\x1b[38;5;113mdemo@sshlink-demo\x1b[0m:\x1b[38;5;39m$display\x1b[0m\$ ');
   }
 
   void _demoExecute(String raw) {
@@ -1083,25 +1102,37 @@ class TerminalSession extends ChangeNotifier {
     switch (name) {
       case 'help':
         _demoPrint('''
-\x1b[38;5;191mSSHLink demo shell\x1b[0m
-  help                  this message
-  neofetch / fastfetch  system summary
-  ls [-la]              list the current directory
-  cd <dir>              change directory
-  pwd / tree            working directory and tree
-  cat <file>            read a file
-  whoami / hostname     identity
-  date / uptime         time
-  uname [-a]            kernel
-  df -h / free -h       disk and memory
-  ps / top              processes
-  ip addr / ping        network
-  curl / docker / git   simulated tools
-  systemctl / tmux      services and sessions
-  sudo <command>        run as root (demo)
-  apt update/install    simulated package manager
-  history / clear       history and screen
-  exit                  close the demo
+SSHLink demo shell
+help        this list
+neofetch    system info
+fastfetch   system info
+ls [-la]    list files
+cd <dir>    change dir
+pwd         current dir
+tree        directory tree
+cat <file>  show file
+mkdir/touch create
+rm          delete
+whoami      user
+hostname    machine
+date        date
+uptime      uptime
+uname -a    kernel
+df -h       disk
+free -h     memory
+ps / top    processes
+ip addr     network
+ping        ping test
+curl        HTTP test
+docker      containers
+git         repository
+systemctl   services
+tmux        sessions
+apt         packages
+sudo <cmd>  run as root
+history     commands
+clear       clear
+exit        close
 ''');
       case 'neofetch':
         _demoNeofetch(fast: false);
@@ -1246,6 +1277,33 @@ All packages are up to date.''');
       case 'pip':
       case 'pip3':
         _demoPrint('Collecting packages...\nInstalling...\nSuccessfully installed. (demo)');
+      case 'mkdir':
+        if (args.isEmpty) {
+          _demoPrint('usage: mkdir <name>');
+        } else {
+          final path = _demoAbs(args.first);
+          _demoTree[path] = <String>[];
+          _demoTree[_demoCwd] = [...?_demoTree[_demoCwd], args.first];
+        }
+      case 'touch':
+        if (args.isEmpty) {
+          _demoPrint('usage: touch <name>');
+        } else {
+          final path = _demoAbs(args.first);
+          _demoFiles[path] = '';
+          if (!(_demoTree[_demoCwd] ?? const []).contains(args.first)) {
+            _demoTree[_demoCwd] = [...?_demoTree[_demoCwd], args.first];
+          }
+        }
+      case 'rm':
+        if (args.isEmpty) {
+          _demoPrint('usage: rm <name>');
+        } else {
+          final path = _demoAbs(args.first);
+          _demoTree.remove(path);
+          _demoFiles.remove(path);
+          _demoTree[_demoCwd] = [...?_demoTree[_demoCwd]]..remove(args.first);
+        }
       case 'history':
         if (_demoHistory.isEmpty) {
           _demoPrint('(no history)');
@@ -1296,8 +1354,14 @@ All packages are up to date.''');
       _demoCwd = '/home/demo';
       return;
     }
+    if (args.first == '-') {
+      _demoCwd = '/home/demo';
+      return;
+    }
     final target = args.first == '..'
-        ? (_demoCwd == '/home/demo' ? '/' : _demoCwd.substring(0, _demoCwd.lastIndexOf('/')))
+        ? (_demoCwd == '/' ? '/' : _demoCwd.substring(0, _demoCwd.lastIndexOf('/')).isEmpty
+            ? '/'
+            : _demoCwd.substring(0, _demoCwd.lastIndexOf('/')))
         : _demoAbs(args.first);
     if (_demoTree.containsKey(target)) {
       _demoCwd = target;

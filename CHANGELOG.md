@@ -48,7 +48,8 @@ All notable changes to SSHLink are documented here. The format follows
 - Le impostazioni complete sono raggiungibili dal menu del terminale, senza uscire dall'host
 - “Customize current theme” parte dal tema selezionato con tutti i colori già compilati: cambiandone uno diventa Custom
 - Nel Keychain le impronte delle chiavi e dei known hosts sono mascherate (prime 4 e ultime 4) con un pulsante a occhio per mostrarle
-- Demo sandbox più completa: filesystem simulato con cd/ls -la/tree/cat, neofetch e fastfetch, top/ps, rete, Docker, git, systemd, apt, sudo e tmux
+- Demo sandbox più completa: filesystem realistico (Desktop, Documents, Downloads, GitHub…), cd/ls -la/tree/cat/mkdir/touch/rm, neofetch e fastfetch, top/ps, rete, Docker, git, systemd, apt, sudo e tmux; help compatto e leggibile
+- La barra AI genera inline, ha il tasto per inserire e quello per salvare come snippet con i campi precompilati; niente più pulsante Paste ridondante
 - Ambito del tema selezionabile: tutti gli host, solo default o host scelti; le sessioni aperte si aggiornano subito
 - Menu di selezione ridisegnato in stile iOS con Copy, Paste, Select All e AI; overlay nativo disattivato per evitare blocchi
 - Notifiche di sessione: delegate iOS impostato e stato del permesso visibile nelle impostazioni
