@@ -183,6 +183,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
   /// scroll their own history. Less/htop without mouse support still get the
   /// old PageUp/PageDown fallback.
   void _sendTuiScroll(bool down, Offset position) {
+    // OpenCode enables SGR mouse reporting but its message viewport does not
+    // reliably react to wheel events. Its documented scroll keys do work, so
+    // use those directly for OC| panes instead of stopping at the mouse event.
+    if (_session.usesTuiLineScroll) {
+      _session.sendTuiLineScroll(down: down);
+      return;
+    }
     final view = _terminalViewKey.currentState;
     final render = view?.renderTerminal;
     final handled = render?.mouseEvent(

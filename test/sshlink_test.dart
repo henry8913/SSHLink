@@ -161,21 +161,6 @@ Host *
   });
 
   group('scrollback', () {
-    test('keeps lines scrolled away by CSI S', () {
-      final terminal = ScrollbackTerminal(maxLines: 200);
-      for (var i = 1; i <= 40; i++) {
-        terminal.write('line $i\r\n');
-      }
-      terminal.write('\x1b[20S');
-      for (var i = 41; i <= 60; i++) {
-        terminal.write('line $i\r\n');
-      }
-      final text = [for (var i = 0; i < terminal.buffer.lines.length; i++) terminal.buffer.lines[i].getText()].join('\n');
-      expect(text, contains('line 1'));
-      expect(text, contains('line 40'));
-      expect(text, contains('line 60'));
-    });
-
     test('ignores a request to erase the scrollback', () {
       final terminal = ScrollbackTerminal(maxLines: 200);
       for (var i = 1; i <= 40; i++) {

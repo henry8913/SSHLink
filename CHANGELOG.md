@@ -73,7 +73,8 @@ All notable changes to SSHLink are documented here. The format follows
 - Multi-exec su più host con output separato, durata e stato per ogni server (Pro)
 - Registrazione sessione con transcript pulito, export e condivisione dal terminale (Pro)
 - Storico completo della sessione da `tmux capture-pane`, con ricerca, copia, condivisione e pulsante dedicato nel terminale
-- Lo scrollback locale conserva le righe spostate da tmux e non cancella la cronologia quando un programma invia `CSI 3J`
+- Scrollback completo con tmux control mode (`tmux -CC`): il terminale riceve il flusso raw del pane, semina lo storico con `capture-pane` a ogni riconnessione e ripristina lo stato alternate-screen delle TUI
+- Le TUI OpenCode ricevono i tasti di scroll `Ctrl+Alt+Y/E` invece degli eventi mouse che la loro viewport ignora
 - Widget iOS e Android con accesso rapido alla demo, Live Activity su iOS per le sessioni attive e App Intents/Shortcuts per aprire SSHLink
 - Export e salvataggi con dialogo nativo: backup, SSH config, tema, chiave privata, download SFTP, transcript e registrazioni chiedono sempre dove salvare
 - Spaziature uniformate in Sessions, Impostazioni e nelle schermate Pro; Terminal tips e Keyboard shortcuts sono raggiungibili anche dalle impostazioni

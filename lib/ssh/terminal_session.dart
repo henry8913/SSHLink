@@ -18,6 +18,7 @@ import 'demo_machine.dart';
 import 'sftp_service.dart';
 import 'command_suggestions.dart';
 import 'terminal_privacy.dart';
+import 'tmux_control_client.dart';
 import 'tmux_provisioner.dart';
 import 'tmux_session_info.dart';
 
@@ -51,7 +52,7 @@ class TerminalSession extends ChangeNotifier {
     this.onChanged,
   }) : windowId = windowId ?? const Uuid().v4() {
     recorder = SessionRecorder(hostLabel: host.displayName);
-    terminal = ScrollbackTerminal(maxLines: 12000);
+    terminal = ScrollbackTerminal(maxLines: 20000);
     terminal.onOutput = _handleOutput;
     terminal.onResize = _handleResize;
     terminal.onTitleChange = (title) => terminalTitle = title;
@@ -99,7 +100,7 @@ class TerminalSession extends ChangeNotifier {
 
   /// Some full-screen TUIs set an "OC | ..." title; use their line-scroll
   /// keys for a smoother touch/trackpad scroll than full-page jumps.
-  bool get usesTuiLineScroll => terminalTitle.startsWith('OC |');
+  bool get usesTuiLineScroll => terminalTitle.startsWith('OC |') || _remoteTuiLineScroll;
 
   SessionStatus status = SessionStatus.idle;
   String? errorMessage;
@@ -113,10 +114,16 @@ class TerminalSession extends ChangeNotifier {
   final List<SSHClient> _jumpClients = <SSHClient>[];
   final Map<String, String> _jumpPasswords = <String, String>{};
   SSHSession? _shell;
+  SSHSession? _controlShell;
+  TmuxControlClient? _tmuxControl;
+  bool _seedAlternateScreen = false;
+  bool _remoteTuiLineScroll = false;
+  StreamSubscription<Uint8List>? _controlStdoutSub;
+  StreamSubscription<Uint8List>? _controlStderrSub;
   RemoteFileSystem? _sftp;
   ForwardManager? _forwards;
-  StreamSubscription<String>? _stdoutSub;
-  StreamSubscription<String>? _stderrSub;
+  StreamSubscription<Uint8List>? _stdoutSub;
+  StreamSubscription<Uint8List>? _stderrSub;
   bool _closingIntentionally = false;
   String? _cachedPassword;
   final StringBuffer _inputTracker = StringBuffer();
@@ -252,12 +259,16 @@ class TerminalSession extends ChangeNotifier {
               sink.add(data);
             },
           );
-      _stdoutSub = const Utf8Decoder(allowMalformed: true)
-          .bind(shell.stdout.transform(counter()))
-          .listen(_handleRemoteText);
-      _stderrSub = const Utf8Decoder(allowMalformed: true)
-          .bind(shell.stderr.transform(counter()))
-          .listen(_handleRemoteText);
+      _stdoutSub = shell.stdout.transform(counter()).listen((data) {
+        // While the control channel is attached it owns the visible stream.
+        // The normal tmux client is only used for keyboard input.
+        if (_tmuxControl != null) return;
+        _handleRemoteText(utf8.decode(data, allowMalformed: true));
+      });
+      _stderrSub = shell.stderr.transform(counter()).listen((data) {
+        if (_tmuxControl != null) return;
+        _handleRemoteText(utf8.decode(data, allowMalformed: true));
+      });
       unawaited(shell.done.then((_) => _handleRemoteClosed('The remote shell exited.')));
       unawaited(client.done.then((_) => _handleRemoteClosed('Connection closed by the server.')));
 
@@ -272,6 +283,15 @@ class TerminalSession extends ChangeNotifier {
       }
 
       _writeEnvironmentAndStartup(tmux: tmux);
+      if (tmux.command != null && settings.persistWithTmux) {
+        // Give the normal client time to create/attach the tmux session before
+        // opening the second, raw control channel.
+        Future<void>.delayed(const Duration(milliseconds: 1100), () {
+          if (isConnected && !_disposed && _tmuxControl == null) {
+            unawaited(_openTmuxControl(client, tmux.command!));
+          }
+        });
+      }
       unawaited(_loadRemoteCommands(client));
       if (tmux.note != null && !_tmuxNoteShown) {
         _tmuxNoteShown = true;
@@ -458,6 +478,111 @@ class TerminalSession extends ChangeNotifier {
         _writeRaw('$command\n');
       }
     });
+  }
+
+  /// Opens the second tmux client in control mode. The normal shell keeps
+  /// handling keyboard input; this channel only receives `%output`, which is
+  /// the full pane byte stream, so local scrollback is complete.
+  Future<void> _openTmuxControl(SSHClient client, String tmux) async {
+    if (_tmuxControl != null || _disposed || !isConnected) return;
+    try {
+      final info = await client.run(
+        "$tmux display-message -p -t ${_quoteShell(shellName)} '#{alternate_on}|#{pane_title}' 2>/dev/null || true",
+      ).timeout(const Duration(seconds: 5));
+      final parts = utf8.decode(info, allowMalformed: true).trim().split('|');
+      _seedAlternateScreen = parts.isNotEmpty && parts.first.trim() == '1';
+      _remoteTuiLineScroll = parts.length > 1 && parts.sublist(1).join('|').startsWith('OC |');
+    } catch (_) {
+      _seedAlternateScreen = false;
+    }
+    final command = "TERM=xterm-256color exec $tmux -CC new -A -s ${_quoteShell(shellName)}";
+    try {
+      final shell = await client.execute(
+        command,
+        pty: SSHPtyConfig(
+          type: 'xterm-256color',
+          width: terminal.viewWidth <= 0 ? 80 : terminal.viewWidth,
+          height: terminal.viewHeight <= 0 ? 24 : terminal.viewHeight,
+        ),
+      );
+      if (_disposed || !isConnected) {
+        shell.close();
+        return;
+      }
+      _controlShell = shell;
+      final control = TmuxControlClient(
+        shellName: shellName,
+        onOutput: _handleRemoteText,
+        onCapture: _seedFromTmuxCapture,
+        onExit: (reason) {
+          _tmuxControl = null;
+          _controlShell = null;
+          if (!_closingIntentionally && isConnected) {
+            _handleRemoteClosed(reason);
+          }
+        },
+        onError: (message) {
+          if (_disposed) return;
+          terminal.write('\r\n\x1b[38;5;244m[SSHLink] $message\x1b[0m\r\n');
+        },
+      );
+      _tmuxControl = control;
+      control.attach(shell);
+      _controlStdoutSub = shell.stdout.listen((data) {
+        bytesIn += data.length;
+        control.add(data);
+      });
+      _controlStderrSub = shell.stderr.listen((data) {
+        final text = utf8.decode(data, allowMalformed: true).trim();
+        if (text.isNotEmpty) {
+          terminal.write('\r\n\x1b[38;5;244m[SSHLink] $text\x1b[0m\r\n');
+        }
+      });
+      unawaited(shell.done.then((_) {
+        if (_tmuxControl == control) {
+          _tmuxControl = null;
+          _controlShell = null;
+          if (!_closingIntentionally && isConnected) {
+            _handleRemoteClosed('The raw tmux stream closed; reconnecting.');
+          }
+        }
+      }));
+      control.resize(terminal.viewWidth, terminal.viewHeight);
+      Future<void>.delayed(const Duration(seconds: 6), () {
+        if (_disposed || !isConnected) return;
+        if (_tmuxControl == control && !control.ready) {
+          _tmuxControl = null;
+          _controlShell = null;
+          unawaited(control.dispose());
+          terminal.write(
+            '\r\n\x1b[38;5;244m[SSHLink] tmux control mode did not start; using the normal client.\x1b[0m\r\n',
+          );
+        }
+      });
+    } catch (error) {
+      _tmuxControl = null;
+      _controlShell = null;
+      terminal.write(
+        '\r\n\x1b[38;5;244m[SSHLink] Raw tmux stream unavailable: $error\x1b[0m\r\n',
+      );
+    }
+  }
+
+  void _seedFromTmuxCapture(String text) {
+    terminal.buffer.clear();
+    // capture-pane carries the pane contents, not its alternate-screen mode.
+    // Restore that bit explicitly so TUIs keep receiving scroll keys instead
+    // of being treated as a normal shell buffer.
+    terminal.write(_seedAlternateScreen ? '\x1b[?1049h' : '\x1b[?1049l');
+    terminal.write('\x1b[2J\x1b[H');
+    if (text.isNotEmpty) {
+      final normalized = text
+          .replaceAll('\r\n', '\n')
+          .replaceAll('\r', '\n')
+          .replaceAll('\n', '\r\n');
+      _handleRemoteText(normalized.endsWith('\r\n') ? normalized : '$normalized\r\n');
+    }
+    _notify();
   }
 
   /// Opens the TCP transport for [target]. When the host has a jump box the
@@ -651,6 +776,8 @@ class TerminalSession extends ChangeNotifier {
 
   void _handleResize(int width, int height, int pixelWidth, int pixelHeight) {
     _shell?.resizeTerminal(width, height, pixelWidth, pixelHeight);
+    _controlShell?.resizeTerminal(width, height, pixelWidth, pixelHeight);
+    _tmuxControl?.resize(width, height);
   }
 
   void _handleRemoteText(String text) {
@@ -1078,6 +1205,13 @@ class TerminalSession extends ChangeNotifier {
   }
 
   void _teardown() {
+    _controlStdoutSub?.cancel();
+    _controlStderrSub?.cancel();
+    _controlStdoutSub = null;
+    _controlStderrSub = null;
+    unawaited(_tmuxControl?.dispose());
+    _tmuxControl = null;
+    _controlShell = null;
     _shell = null;
     _client = null;
     for (final jump in _jumpClients) {
@@ -1103,8 +1237,13 @@ class TerminalSession extends ChangeNotifier {
     recorder.stop();
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
+    _controlStdoutSub?.cancel();
+    _controlStderrSub?.cancel();
+    unawaited(_tmuxControl?.dispose());
+    _tmuxControl = null;
     try {
       _shell?.close();
+      _controlShell?.close();
       _client?.close();
       for (final jump in _jumpClients) {
         jump.close();
